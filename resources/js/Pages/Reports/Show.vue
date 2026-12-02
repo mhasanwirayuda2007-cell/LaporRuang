@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
@@ -16,7 +16,8 @@ import {
     ChevronRight,
     Camera,
     Info,
-    ShieldAlert
+    ShieldAlert,
+    Printer
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -26,6 +27,28 @@ const props = defineProps({
 });
 
 const copied = ref(false);
+
+const shareWhatsappUrl = computed(() => {
+    if (typeof window === 'undefined') return '#';
+    const text = `Pantau laporan ${props.report.report_no} (${props.report.title || 'LaporRuang'}) di: ${window.location.href}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+});
+
+const printReport = () => {
+    window.print();
+};
+
+const progressStages = [
+    { key: 'diterima', label: 'Diterima' },
+    { key: 'diverifikasi', label: 'Diverifikasi' },
+    { key: 'ditindaklanjuti', label: 'Ditindaklanjuti' },
+    { key: 'selesai', label: 'Selesai' },
+];
+
+const currentStageIndex = computed(() => {
+    const idx = progressStages.findIndex((s) => s.key === props.report.status);
+    return idx === -1 ? 0 : idx;
+});
 
 const copyTrackingLink = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -54,7 +77,7 @@ const formatDate = (isoString) => {
     <PublicLayout>
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
             <!-- Breadcrumb Navigation -->
-            <div class="flex items-center justify-between text-xs text-slate-500">
+            <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 print:hidden">
                 <div class="flex items-center gap-1.5">
                     <Link :href="route('home')" class="hover:text-blue-600 font-medium">Beranda</Link>
                     <ChevronRight class="w-3.5 h-3.5" />
@@ -63,17 +86,39 @@ const formatDate = (isoString) => {
                     <span class="font-mono font-bold text-slate-800">{{ report.report_no }}</span>
                 </div>
 
-                <button 
-                    @click="copyTrackingLink"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 font-semibold hover:bg-slate-50 shadow-2xs transition"
-                >
-                    <component :is="copied ? Check : Copy" :class="['w-3.5 h-3.5', copied ? 'text-emerald-600' : 'text-slate-500']" />
-                    <span>{{ copied ? 'Tautan Disalin!' : 'Salin Tautan' }}</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        @click="copyTrackingLink"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 font-semibold hover:bg-slate-50 shadow-sm transition"
+                    >
+                        <component :is="copied ? Check : Copy" :class="['w-3.5 h-3.5', copied ? 'text-emerald-600' : 'text-slate-500']" />
+                        <span>{{ copied ? 'Tautan Disalin!' : 'Salin Tautan' }}</span>
+                    </button>
+
+                    <a
+                        :href="shareWhatsappUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 font-semibold hover:bg-emerald-100 shadow-sm transition"
+                    >
+                        <Share2 class="w-3.5 h-3.5" />
+                        <span>Bagikan</span>
+                    </a>
+
+                    <button
+                        type="button"
+                        @click="printReport"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 shadow-sm transition"
+                    >
+                        <Printer class="w-3.5 h-3.5" />
+                        <span>Cetak Bukti</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Header Card -->
-            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                     <div>
                         <div class="flex items-center gap-2">
@@ -99,8 +144,11 @@ const formatDate = (isoString) => {
                     <div class="flex items-center gap-2">
                         <Tag class="w-4 h-4 text-blue-600 shrink-0" />
                         <div>
-                            <span class="text-slate-400 block text-[10px] uppercase font-bold">Kategori</span>
-                            <span class="font-bold text-slate-800">{{ report.category?.name }}</span>
+                            <span class="text-slate-400 block text-[10px] uppercase font-bold">Kategori & Target SLA</span>
+                            <span class="font-bold text-slate-800">
+                                {{ report.category?.name }}
+                                <span v-if="report.category?.sla_hours" class="text-slate-500 font-medium">({{ report.category.sla_hours }} jam)</span>
+                            </span>
                         </div>
                     </div>
 
@@ -117,6 +165,42 @@ const formatDate = (isoString) => {
                         <div class="truncate">
                             <span class="text-slate-400 block text-[10px] uppercase font-bold">Wilayah</span>
                             <span class="font-semibold text-slate-800 truncate">{{ report.wilayah?.nama || report.address || 'Titik Koordinat Peta' }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Progress Stepper -->
+                <div v-if="report.status !== 'ditolak'" class="pt-5 border-t border-slate-100">
+                    <div class="grid grid-cols-4 gap-2 sm:gap-4">
+                        <div
+                            v-for="(stage, idx) in progressStages"
+                            :key="stage.key"
+                            class="space-y-2"
+                        >
+                            <div class="flex items-center gap-2">
+                                <div
+                                    :class="[
+                                        'w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 transition-all',
+                                        idx <= currentStageIndex
+                                            ? (report.status === 'selesai' ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white')
+                                            : 'bg-slate-100 text-slate-400 border border-slate-200'
+                                    ]"
+                                >
+                                    <Check v-if="idx < currentStageIndex || report.status === 'selesai'" class="w-3.5 h-3.5 stroke-[3]" />
+                                    <span v-else>{{ idx + 1 }}</span>
+                                </div>
+                                <div
+                                    :class="[
+                                        'h-1.5 flex-1 rounded-full transition-all',
+                                        idx <= currentStageIndex
+                                            ? (report.status === 'selesai' ? 'bg-emerald-500' : 'bg-blue-600')
+                                            : 'bg-slate-200'
+                                    ]"
+                                ></div>
+                            </div>
+                            <div class="text-[11px] font-bold truncate" :class="idx <= currentStageIndex ? 'text-slate-800' : 'text-slate-400'">
+                                {{ stage.label }}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -154,8 +238,8 @@ const formatDate = (isoString) => {
                 <!-- Deskripsi & Peta -->
                 <div class="md:col-span-7 space-y-6">
                     <!-- Deskripsi Masalah -->
-                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
-                        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider text-slate-400">Deskripsi Masalah</h2>
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Deskripsi Masalah</h2>
                         <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                             {{ report.description }}
                         </p>
@@ -166,12 +250,13 @@ const formatDate = (isoString) => {
                     </div>
 
                     <!-- Peta Lokasi Tunggal -->
-                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
-                        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider text-slate-400">Lokasi pada Peta</h2>
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Lokasi pada Peta</h2>
                         <ReportMap 
                             :reports="[report]" 
                             :center="[report.lat, report.lng]" 
                             :zoom="16" 
+                            :auto-locate="false"
                             height="260px" 
                         />
                     </div>
@@ -179,42 +264,47 @@ const formatDate = (isoString) => {
 
                 <!-- Foto Bukti Laporan & Penanganan -->
                 <div class="md:col-span-5 space-y-6">
+                    <div v-if="proofPhotos && proofPhotos.length > 0 && initialPhotos.length > 0" class="bg-gradient-to-r from-blue-50 to-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs">
+                        <div class="font-extrabold text-emerald-900">Transparansi Sebelum &amp; Sesudah</div>
+                        <p class="text-emerald-800/80 mt-0.5">Bandingkan kondisi awal laporan warga dan bukti penyelesaian oleh petugas di bawah ini.</p>
+                    </div>
+
                     <!-- Foto Bukti Penanganan (Jika Ada / Selesai) -->
-                    <div v-if="proofPhotos && proofPhotos.length > 0" class="bg-emerald-50/40 rounded-2xl p-6 border border-emerald-200 shadow-xs space-y-3">
+                    <div v-if="proofPhotos && proofPhotos.length > 0" class="bg-emerald-50/40 rounded-2xl p-6 border border-emerald-200 shadow-sm space-y-3">
                         <div class="flex items-center gap-2 text-emerald-800">
                             <CheckCircle2 class="w-5 h-5 text-emerald-600" />
                             <h2 class="text-sm font-extrabold uppercase tracking-wider">Foto Bukti Penanganan Petugas</h2>
                         </div>
                         <div class="grid grid-cols-1 gap-3">
-                            <div v-for="photo in proofPhotos" :key="photo.id" class="rounded-xl overflow-hidden border border-emerald-200 bg-white shadow-2xs">
+                            <a v-for="photo in proofPhotos" :key="photo.id" :href="photo.url" target="_blank" rel="noopener noreferrer" class="block rounded-xl overflow-hidden border border-emerald-200 bg-white shadow-sm hover:opacity-95 transition">
                                 <img :src="photo.url" alt="Bukti penanganan" class="w-full h-48 object-cover" />
                                 <div v-if="photo.caption" class="p-2 text-[11px] text-emerald-900 font-medium">
                                     {{ photo.caption }}
                                 </div>
-                            </div>
+                            </a>
                         </div>
                     </div>
 
                     <!-- Foto Laporan Awal Warga -->
-                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
                         <div class="flex items-center gap-2 text-slate-700">
                             <Camera class="w-4 h-4 text-slate-500" />
-                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Foto Laporan Awal Warga</h2>
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Foto Laporan Awal Warga</h2>
                         </div>
                         <div v-if="initialPhotos.length === 0" class="text-xs text-slate-400 italic">
                             Tidak ada foto laporan yang tersimpan.
                         </div>
                         <div v-else class="grid grid-cols-1 gap-3">
-                            <div v-for="photo in initialPhotos" :key="photo.id" class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                            <a v-for="photo in initialPhotos" :key="photo.id" :href="photo.url" target="_blank" rel="noopener noreferrer" class="block rounded-xl overflow-hidden border border-slate-200 bg-slate-50 hover:opacity-95 transition">
                                 <img :src="photo.url" :alt="report.title" class="w-full h-44 object-cover" />
-                            </div>
+                            </a>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Timeline Perjalanan Laporan (AC-02.2) -->
-            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                     <h2 class="text-lg font-black text-slate-900">
                         Riwayat Penanganan & Status Laporan

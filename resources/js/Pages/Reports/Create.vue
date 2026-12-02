@@ -1,77 +1,287 @@
 <script setup>
-import { ref, computed } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import ReportMap from '@/Components/ReportMap.vue';
-import { 
-    Camera, 
-    Trash2, 
-    MapPin, 
-    Tag, 
-    FileText, 
-    User, 
-    Send, 
-    AlertCircle, 
-    Check, 
-    HelpCircle
+import {
+    Camera,
+    Trash2,
+    Send,
+    AlertCircle,
+    Check,
+    RefreshCw,
+    X,
+    Aperture,
+    MapPin,
+    ShieldAlert,
+    CheckCircle2,
+    Crosshair,
 } from 'lucide-vue-next';
 
 const props = defineProps({
     categories: Array,
     wilayahList: Array,
+    defaultWilayahId: {
+        type: [Number, String],
+        default: '',
+    },
 });
+
+const page = usePage();
+const region = computed(() => page.props.region || {
+    full_name: 'Desa Suak, Kec. Sidomulyo, Kab. Lampung Selatan, Lampung 35353',
+    center_lat: -5.628889,
+    center_lng: 105.456111,
+    radius_km: 3.5,
+});
+
+const geofence = computed(() => ({
+    lat: Number(region.value.center_lat),
+    lng: Number(region.value.center_lng),
+    radiusMeters: Number(region.value.radius_km) * 1000,
+}));
 
 const form = useForm({
     photos: [],
     category_id: props.categories?.[0]?.id || '',
-    lat: -6.175392,
-    lng: 106.827153,
+    lat: Number(region.value.center_lat),
+    lng: Number(region.value.center_lng),
+    user_lat: null,
+    user_lng: null,
     address: '',
-    wilayah_id: '',
-    title: '',
+    wilayah_id: props.defaultWilayahId || '',
     description: '',
-    reporter_name: '',
-    reporter_contact: '',
 });
 
-const filePreviews = ref([]);
-const fileInput = ref(null);
+const locationStatus = ref('checking'); // 'checking' | 'allowed' | 'outside' | 'error'
+const locationError = ref('');
+const userDistanceKm = ref(null);
 
-const handlePhotoSelection = (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
+const haversineDistanceKm = (lat1, lng1, lat2, lng2) => {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+};
 
-    if (form.photos.length + files.length > 5) {
-        alert('Maksimal 5 foto per laporan.');
+const isPinInsideRegion = computed(() => {
+    const dist = haversineDistanceKm(
+        Number(form.lat),
+        Number(form.lng),
+        Number(region.value.center_lat),
+        Number(region.value.center_lng)
+    );
+    return dist <= Number(region.value.radius_km);
+});
+
+const isUserInsideRegion = computed(() => locationStatus.value === 'allowed');
+
+const verifyUserLocation = () => {
+    locationError.value = '';
+    if (!navigator.geolocation) {
+        locationStatus.value = 'error';
+        locationError.value = 'Browser Anda tidak mendukung GPS/Geolocation untuk memverifikasi lokasi di Desa Suak.';
         return;
     }
 
-    files.forEach((file) => {
-        if (file.size > 5 * 1024 * 1024) {
-            alert(`File "${file.name}" melebihi ukuran maksimal 5 MB.`);
-            return;
+    locationStatus.value = 'checking';
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const uLat = Number(position.coords.latitude.toFixed(7));
+            const uLng = Number(position.coords.longitude.toFixed(7));
+            form.user_lat = uLat;
+            form.user_lng = uLng;
+
+            const dist = haversineDistanceKm(
+                uLat,
+                uLng,
+                Number(region.value.center_lat),
+                Number(region.value.center_lng)
+            );
+            userDistanceKm.value = dist;
+
+            if (dist <= Number(region.value.radius_km)) {
+                locationStatus.value = 'allowed';
+                form.lat = uLat;
+                form.lng = uLng;
+            } else {
+                locationStatus.value = 'outside';
+            }
+        },
+        (err) => {
+            locationStatus.value = 'error';
+            locationError.value = 'Gagal memverifikasi lokasi GPS (' + err.message + '). Aktifkan izin lokasi browser agar dapat melapor.';
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+};
+
+onMounted(() => {
+    verifyUserLocation();
+});
+
+const filePreviews = ref([]);
+const photoError = ref('');
+const videoEl = ref(null);
+const canvasEl = ref(null);
+const isCameraOpen = ref(false);
+const isStartingCamera = ref(false);
+const facingMode = ref('environment');
+let mediaStream = null;
+
+const photoValidationErrors = computed(() => {
+    return Object.entries(form.errors)
+        .filter(([key]) => key === 'photos' || key.startsWith('photos.'))
+        .map(([, message]) => message);
+});
+
+const formatFileSize = (bytes) => {
+    if (!bytes) return '';
+    return bytes < 1024 * 1024
+        ? `${Math.round(bytes / 1024)} KB`
+        : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const stopCamera = () => {
+    if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+    }
+    if (videoEl.value) {
+        videoEl.value.srcObject = null;
+    }
+    isCameraOpen.value = false;
+};
+
+const startCamera = async () => {
+    photoError.value = '';
+    if (form.photos.length >= 5) {
+        photoError.value = 'Maksimal 5 foto per laporan.';
+        return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        photoError.value = 'Browser atau koneksi ini tidak mendukung akses kamera langsung. Pastikan mengakses melalui localhost atau HTTPS.';
+        return;
+    }
+
+    stopCamera();
+    isStartingCamera.value = true;
+
+    try {
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: { ideal: facingMode.value },
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                },
+                audio: false,
+            });
+        } catch {
+            // Fallback bila kamera dengan facingMode tertentu tidak tersedia
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: false,
+            });
         }
 
-        form.photos.push(file);
+        isCameraOpen.value = true;
+        await nextTick();
 
-        const reader = new FileReader();
-        reader.onload = (loadEvent) => {
+        if (videoEl.value) {
+            videoEl.value.srcObject = mediaStream;
+            await videoEl.value.play();
+        }
+    } catch (err) {
+        photoError.value = 'Gagal membuka kamera: ' + (err?.message || 'Izin kamera ditolak atau kamera tidak ditemukan.');
+        stopCamera();
+    } finally {
+        isStartingCamera.value = false;
+    }
+};
+
+const switchCamera = async () => {
+    facingMode.value = facingMode.value === 'environment' ? 'user' : 'environment';
+    await startCamera();
+};
+
+const capturePhoto = () => {
+    photoError.value = '';
+    if (!videoEl.value || !canvasEl.value) return;
+
+    if (form.photos.length >= 5) {
+        photoError.value = 'Maksimal 5 foto per laporan.';
+        stopCamera();
+        return;
+    }
+
+    const video = videoEl.value;
+    const width = video.videoWidth || 1280;
+    const height = video.videoHeight || 720;
+
+    if (!width || !height) {
+        photoError.value = 'Kamera belum siap. Tunggu sejenak lalu coba ambil foto lagi.';
+        return;
+    }
+
+    const canvas = canvasEl.value;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, width, height);
+
+    canvas.toBlob(
+        (blob) => {
+            if (!blob) {
+                photoError.value = 'Gagal mengambil gambar dari kamera.';
+                return;
+            }
+            if (blob.size > 5 * 1024 * 1024) {
+                photoError.value = 'Ukuran foto hasil tangkapan melebihi batas maksimal 5 MB.';
+                return;
+            }
+
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const file = new File([blob], `laporruang-${timestamp}.jpg`, { type: 'image/jpeg' });
+
+            form.photos.push(file);
             filePreviews.value.push({
                 name: file.name,
-                url: loadEvent.target.result,
+                size: formatFileSize(file.size),
+                url: URL.createObjectURL(blob),
             });
-        };
-        reader.readAsDataURL(file);
-    });
 
-    // Reset input
-    if (fileInput.value) fileInput.value.value = '';
+            if (form.photos.length >= 5) {
+                stopCamera();
+            }
+        },
+        'image/jpeg',
+        0.9
+    );
 };
 
 const removePhoto = (index) => {
+    const removed = filePreviews.value[index];
+    if (removed?.url?.startsWith('blob:')) {
+        URL.revokeObjectURL(removed.url);
+    }
     form.photos.splice(index, 1);
     filePreviews.value.splice(index, 1);
 };
+
+onBeforeUnmount(() => {
+    stopCamera();
+    filePreviews.value.forEach((item) => {
+        if (item?.url?.startsWith('blob:')) {
+            URL.revokeObjectURL(item.url);
+        }
+    });
+});
 
 const mapCoordinates = computed({
     get: () => ({ lat: form.lat, lng: form.lng }),
@@ -82,6 +292,13 @@ const mapCoordinates = computed({
 });
 
 const descriptionLength = computed(() => (form.description || '').length);
+
+const completionSteps = computed(() => [
+    { label: 'Foto Bukti', done: form.photos.length >= 1 },
+    { label: 'Kategori', done: Boolean(form.category_id) },
+    { label: 'Titik Peta', done: isUserInsideRegion.value && isPinInsideRegion.value },
+    { label: 'Deskripsi', done: descriptionLength.value >= 20 && descriptionLength.value <= 1000 },
+]);
 
 const submitReport = () => {
     form.post(route('reports.store'), {
@@ -104,17 +321,119 @@ const submitReport = () => {
                     Form Pelaporan Masalah Lingkungan
                 </h1>
                 <p class="text-sm text-slate-600 mt-1">
-                    Isi 4 bagian wajib di bawah ini. Laporan Anda langsung memperoleh nomor pelacakan unik.
+                    Khusus wilayah <strong class="text-slate-900">{{ region.full_name }}</strong>. Verifikasi lokasi GPS diperlukan untuk mengirim laporan.
                 </p>
+
+                <!-- Verifikasi Lokasi Wilayah Desa Suak -->
+                <div class="mt-4">
+                    <div
+                        v-if="locationStatus === 'checking'"
+                        class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-800"
+                    >
+                        <div class="flex items-center gap-2.5 font-semibold">
+                            <Crosshair class="w-4 h-4 text-blue-600 animate-spin shrink-0" />
+                            <span>Sedang memverifikasi apakah Anda berada di wilayah {{ region.full_name }}...</span>
+                        </div>
+                    </div>
+
+                    <div
+                        v-else-if="locationStatus === 'allowed'"
+                        class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"
+                    >
+                        <div class="flex items-center gap-2.5">
+                            <CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>
+                                <strong>Lokasi Terverifikasi:</strong> Anda berada di dalam wilayah Desa Suak
+                                <span v-if="userDistanceKm !== null" class="text-emerald-700">({{ userDistanceKm.toFixed(2) }} km dari pusat desa)</span>.
+                            </span>
+                        </div>
+                        <button type="button" @click="verifyUserLocation" class="font-bold underline hover:text-emerald-950">
+                            Perbarui GPS
+                        </button>
+                    </div>
+
+                    <div
+                        v-else-if="locationStatus === 'outside'"
+                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-800"
+                    >
+                        <div class="flex items-start gap-2.5">
+                            <ShieldAlert class="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                            <div>
+                                <div class="font-bold text-sm text-red-900">Anda Berada di Luar Wilayah Layanan</div>
+                                <p class="mt-0.5 leading-relaxed">
+                                    Posisi Anda terdeteksi sekitar <strong>{{ userDistanceKm?.toFixed(2) }} km</strong> dari pusat {{ region.full_name }}.
+                                    Website ini hanya menerima laporan dari warga yang berada di wilayah <strong>Desa Suak, Kec. Sidomulyo</strong>.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="verifyUserLocation"
+                            class="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shrink-0 transition"
+                        >
+                            Periksa Ulang
+                        </button>
+                    </div>
+
+                    <div
+                        v-else
+                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900"
+                    >
+                        <div class="flex items-start gap-2.5">
+                            <AlertCircle class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                                <div class="font-bold text-sm">Verifikasi GPS Diperlukan</div>
+                                <p class="mt-0.5">{{ locationError }}</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="verifyUserLocation"
+                            class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shrink-0 transition"
+                        >
+                            Aktifkan / Coba Lagi
+                        </button>
+                    </div>
+
+                    <div v-if="form.errors.user_location || form.errors.user_lat" class="mt-2 text-xs font-bold text-red-600 flex items-center gap-1.5">
+                        <AlertCircle class="w-4 h-4 shrink-0" />
+                        <span>{{ form.errors.user_location || form.errors.user_lat }}</span>
+                    </div>
+                </div>
+
+                <!-- 4-Step Live Checklist -->
+                <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div
+                        v-for="(step, i) in completionSteps"
+                        :key="step.label"
+                        :class="[
+                            'px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition',
+                            step.done
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-white border-slate-200 text-slate-500'
+                        ]"
+                    >
+                        <span
+                            :class="[
+                                'w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0',
+                                step.done ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'
+                            ]"
+                        >
+                            <Check v-if="step.done" class="w-3 h-3 stroke-[3]" />
+                            <span v-else>{{ i + 1 }}</span>
+                        </span>
+                        <span class="truncate">{{ step.label }}</span>
+                    </div>
+                </div>
             </div>
 
             <form @submit.prevent="submitReport" class="space-y-6">
                 <!-- Bagian 1: Foto Bukti (Wajib 1 - 5 foto) -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">1</span>
-                            <h2 class="text-base font-bold text-slate-900">Unggah Foto Bukti Masalah <span class="text-red-500">*</span></h2>
+                            <h2 class="text-base font-bold text-slate-900">Ambil Foto Bukti Langsung <span class="text-red-500">*</span></h2>
                         </div>
                         <span class="text-xs font-semibold" :class="form.photos.length >= 1 ? 'text-emerald-600' : 'text-slate-400'">
                             {{ form.photos.length }} / 5 Foto
@@ -122,8 +441,58 @@ const submitReport = () => {
                     </div>
 
                     <p class="text-xs text-slate-500">
-                        Ambil atau pilih foto langsung dari kamera/galeri Anda (maks. 5 MB per foto, format JPG/PNG/WebP).
+                        Ambil foto kejadian secara langsung melalui kamera perangkat Anda (maks. 5 foto). Unggah berkas dari galeri/file dinonaktifkan demi keaslian bukti.
                     </p>
+
+                    <!-- Live Camera Viewfinder -->
+                    <div v-if="isCameraOpen" class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-md">
+                        <video
+                            ref="videoEl"
+                            autoplay
+                            playsinline
+                            muted
+                            class="w-full max-h-80 object-cover"
+                        ></video>
+                        <canvas ref="canvasEl" class="hidden"></canvas>
+
+                        <div class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[11px] font-bold">
+                            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                            <span>Kamera Langsung</span>
+                        </div>
+
+                        <div class="absolute top-3 right-3 flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="switchCamera"
+                                class="p-2 rounded-xl bg-slate-900/75 hover:bg-slate-900 text-white border border-white/15 transition"
+                                title="Ganti Kamera (Depan / Belakang)"
+                            >
+                                <RefreshCw class="w-4 h-4" />
+                            </button>
+                            <button
+                                type="button"
+                                @click="stopCamera"
+                                class="p-2 rounded-xl bg-slate-900/75 hover:bg-slate-900 text-white border border-white/15 transition"
+                                title="Tutup Kamera"
+                            >
+                                <X class="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div class="p-3 bg-slate-900/95 flex items-center justify-between gap-3">
+                            <span class="text-[11px] text-slate-300">
+                                Foto diambil: <strong class="text-white">{{ form.photos.length }} / 5</strong>
+                            </span>
+                            <button
+                                type="button"
+                                @click="capturePhoto"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md transition active:scale-95"
+                            >
+                                <Aperture class="w-4 h-4" />
+                                <span>Ambil Foto</span>
+                            </button>
+                        </div>
+                    </div>
 
                     <!-- Preview Grid -->
                     <div v-if="filePreviews.length > 0" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -133,6 +502,9 @@ const submitReport = () => {
                             class="relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group"
                         >
                             <img :src="preview.url" :alt="preview.name" class="w-full h-full object-cover" />
+                            <span v-if="preview.size" class="absolute bottom-1.5 left-1.5 px-2 py-0.5 bg-slate-900/75 text-white text-[10px] font-semibold rounded">
+                                {{ preview.size }}
+                            </span>
                             <button 
                                 type="button" 
                                 @click="removePhoto(idx)"
@@ -144,35 +516,37 @@ const submitReport = () => {
                         </div>
                     </div>
 
-                    <!-- Upload Input -->
-                    <div v-if="form.photos.length < 5">
-                        <input 
-                            ref="fileInput"
-                            type="file" 
-                            accept="image/jpeg,image/png,image/webp" 
-                            multiple 
-                            @change="handlePhotoSelection" 
-                            class="hidden" 
-                            id="photo-upload"
-                        />
-                        <label 
-                            for="photo-upload" 
-                            class="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 rounded-xl hover:border-blue-500 hover:bg-blue-50/30 cursor-pointer transition"
+                    <!-- Open Camera Button (No File Picker / No Drag & Drop) -->
+                    <div v-if="!isCameraOpen && form.photos.length < 5">
+                        <button
+                            type="button"
+                            @click="startCamera"
+                            :disabled="isStartingCamera"
+                            class="w-full flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 rounded-xl cursor-pointer transition disabled:opacity-60"
                         >
                             <Camera class="w-8 h-8 text-blue-600 mb-2" />
-                            <span class="text-xs font-bold text-slate-700">Ketuk untuk Ambil Foto / Pilih Berkas</span>
-                            <span class="text-[11px] text-slate-400 mt-0.5">Dapat memilih hingga 5 foto sekaligus</span>
-                        </label>
+                            <span class="text-xs font-bold text-slate-700">
+                                {{ isStartingCamera ? 'Mengaktifkan Kamera...' : 'Ketuk untuk Buka Kamera Langsung' }}
+                            </span>
+                            <span class="text-[11px] text-slate-400 mt-0.5">
+                                Hanya foto langsung dari kamera yang diizinkan (maks. 5 foto)
+                            </span>
+                        </button>
                     </div>
 
-                    <div v-if="form.errors.photos" class="text-xs font-semibold text-red-600 flex items-center gap-1">
-                        <AlertCircle class="w-3.5 h-3.5" />
-                        <span>{{ form.errors.photos }}</span>
+                    <div v-if="photoError" class="text-xs font-semibold text-red-600 flex items-center gap-1">
+                        <AlertCircle class="w-3.5 h-3.5 shrink-0" />
+                        <span>{{ photoError }}</span>
+                    </div>
+
+                    <div v-for="(err, idx) in photoValidationErrors" :key="idx" class="text-xs font-semibold text-red-600 flex items-center gap-1">
+                        <AlertCircle class="w-3.5 h-3.5 shrink-0" />
+                        <span>{{ err }}</span>
                     </div>
                 </div>
 
                 <!-- Bagian 2: Kategori Masalah -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
                     <div class="flex items-center gap-2">
                         <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">2</span>
                         <h2 class="text-base font-bold text-slate-900">Pilih Kategori Masalah <span class="text-red-500">*</span></h2>
@@ -187,7 +561,7 @@ const submitReport = () => {
                             :class="[
                                 'p-3.5 rounded-xl border text-left transition flex flex-col justify-between h-24',
                                 form.category_id === cat.id 
-                                    ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-500/30 shadow-xs' 
+                                    ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-500/30 shadow-sm' 
                                     : 'border-slate-200 hover:border-slate-300 bg-white'
                             ]"
                         >
@@ -207,7 +581,7 @@ const submitReport = () => {
                 </div>
 
                 <!-- Bagian 3: Titik Lokasi Peta (Wajib) -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">3</span>
@@ -226,36 +600,47 @@ const submitReport = () => {
                     <ReportMap 
                         selectable 
                         v-model="mapCoordinates" 
+                        :center="[region.center_lat, region.center_lng]"
+                        :zoom="14"
+                        :geofence="geofence"
                         height="320px" 
                     />
 
-                    <!-- Detail Alamat & Wilayah (Opsional pelengkap) -->
+                    <div v-if="!isPinInsideRegion" class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+                        <AlertCircle class="w-4 h-4 shrink-0 text-red-600" />
+                        <span>Titik pin di peta berada di luar batas wilayah Desa Suak. Geser pin kembali ke dalam lingkaran biru.</span>
+                    </div>
+
+                    <div v-if="form.errors.lat || form.errors.lng" class="text-xs font-semibold text-red-600 flex items-center gap-1">
+                        <AlertCircle class="w-3.5 h-3.5 shrink-0" />
+                        <span>{{ form.errors.lat || form.errors.lng }}</span>
+                    </div>
+
+                    <!-- Detail Alamat & Wilayah Tetap -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Patokan Alamat / Nama Jalan</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Patokan Alamat / Dusun</label>
                             <input 
                                 v-model="form.address" 
                                 type="text" 
-                                placeholder="Cth: Depan SDN 01, Jl. Melati Raya" 
-                                class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-blue-500"
+                                placeholder="Cth: Dusun II, Jl. Poros Desa Suak" 
+                                class="w-full text-xs bg-slate-50/70 border border-slate-200 rounded-xl p-2.5 focus:bg-white focus:border-blue-500 focus:ring-blue-500/20"
                             />
+                            <div v-if="form.errors.address" class="text-xs font-semibold text-red-600 mt-1">{{ form.errors.address }}</div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Wilayah Administratif</label>
-                            <select 
-                                v-model="form.wilayah_id" 
-                                class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-blue-500"
-                            >
-                                <option value="">Pilih Wilayah (opsional)</option>
-                                <option v-for="w in wilayahList" :key="w.id" :value="w.id">{{ w.nama }} ({{ w.tingkat }})</option>
-                            </select>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Wilayah Layanan</label>
+                            <div class="w-full text-xs bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-slate-700 font-semibold flex items-center gap-1.5">
+                                <MapPin class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span class="truncate">{{ region.full_name }}</span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Bagian 4: Keterangan Masalah (Wajib 20-1000 karakter) -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">4</span>
@@ -270,62 +655,15 @@ const submitReport = () => {
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Judul Singkat (Opsional)</label>
-                        <input 
-                            v-model="form.title" 
-                            type="text" 
-                            placeholder="Cth: Aspal amblas sedalam 15 cm" 
-                            class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-blue-500 mb-3"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi Lengkap <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Deskripsi Lengkap <span class="text-red-500">*</span></label>
                         <textarea 
                             v-model="form.description" 
                             rows="4" 
                             placeholder="Jelaskan kondisi masalah, dampak terhadap lalu lintas/warga sekitar, dan perkiraan waktu kejadian..."
-                            class="w-full text-xs border border-slate-200 rounded-lg p-3 focus:ring-blue-500"
+                            class="w-full text-xs bg-slate-50/70 border border-slate-200 rounded-xl p-3 focus:bg-white focus:border-blue-500 focus:ring-blue-500/20"
                         ></textarea>
                         <div v-if="form.errors.description" class="text-xs font-semibold text-red-600 mt-1">
                             {{ form.errors.description }}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bagian Opsional: Identitas & Kontak Pelapor -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <User class="w-5 h-5 text-slate-500" />
-                            <h2 class="text-base font-bold text-slate-900">Kontak Pelapor (Opsional)</h2>
-                        </div>
-                        <span class="text-xs font-semibold text-slate-400">Mode Anonim Didukung</span>
-                    </div>
-
-                    <p class="text-xs text-slate-500">
-                        Data kontak hanya digunakan oleh petugas untuk konfirmasi tindak lanjut dan tidak akan pernah ditampilkan ke publik.
-                    </p>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap / Panggilan</label>
-                            <input 
-                                v-model="form.reporter_name" 
-                                type="text" 
-                                placeholder="Boleh dikosongkan jika anonim" 
-                                class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-blue-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp / Email</label>
-                            <input 
-                                v-model="form.reporter_contact" 
-                                type="text" 
-                                placeholder="08xxxxxxxxxx atau email@domain.com" 
-                                class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-blue-500"
-                            />
                         </div>
                     </div>
                 </div>
@@ -334,11 +672,21 @@ const submitReport = () => {
                 <div class="pt-2">
                     <button 
                         type="submit" 
-                        :disabled="form.processing || form.photos.length === 0 || descriptionLength < 20"
+                        :disabled="form.processing || !isUserInsideRegion || !isPinInsideRegion || form.photos.length === 0 || descriptionLength < 20"
                         class="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-extrabold text-base shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                     >
                         <Send class="w-5 h-5" />
-                        <span>{{ form.processing ? 'Sedang Mengirim Laporan...' : 'Kirim Laporan Sekarang' }}</span>
+                        <span>
+                            {{
+                                form.processing
+                                    ? 'Sedang Mengirim Laporan...'
+                                    : !isUserInsideRegion
+                                        ? 'Pelaporan Hanya untuk Wilayah Desa Suak'
+                                        : !isPinInsideRegion
+                                            ? 'Titik Peta Harus di Wilayah Desa Suak'
+                                            : 'Kirim Laporan Sekarang'
+                            }}
+                        </span>
                     </button>
                     <p class="text-center text-[11px] text-slate-400 mt-2">
                         Dengan mengirimkan laporan, Anda menyetujui pemrosesan data publik sesuai ketentuan perlindungan privasi.

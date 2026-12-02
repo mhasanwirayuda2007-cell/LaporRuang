@@ -13,12 +13,16 @@ Route::get('/laporan/cari', [ReportController::class, 'search'])->name('reports.
 Route::get('/laporan/{report_no}', [ReportController::class, 'show'])->name('reports.show');
 
 // Authenticated Officer / Admin Routes
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'officer'])->group(function () {
     Route::get('/dashboard', [OfficerReportController::class, 'index'])->name('dashboard');
     Route::get('/petugas/laporan/{report}', [OfficerReportController::class, 'show'])->name('officer.reports.show');
     Route::patch('/petugas/laporan/{report}/status', [OfficerReportController::class, 'updateStatus'])->name('officer.reports.status');
     Route::post('/petugas/laporan/{report}/duplicate', [OfficerReportController::class, 'markDuplicate'])->name('officer.reports.duplicate');
+    Route::delete('/petugas/laporan/{report}', [OfficerReportController::class, 'destroy'])->name('officer.reports.destroy');
+});
 
+// General Authenticated User Profile Routes
+Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

@@ -28,24 +28,24 @@ const config = computed(() => {
     switch (props.status) {
         case 'diterima':
             return {
-                label: 'Diterima',
+                label: 'Baru Melapor',
                 icon: Clock,
-                bgClass: 'bg-blue-50 text-blue-700 border-blue-200',
-                iconClass: 'text-blue-600',
+                bgClass: 'bg-red-50 text-red-700 border-red-200',
+                iconClass: 'text-red-600',
             };
         case 'diverifikasi':
             return {
                 label: 'Diverifikasi',
                 icon: CheckCircle2,
-                bgClass: 'bg-amber-50 text-amber-700 border-amber-200',
-                iconClass: 'text-amber-600',
+                bgClass: 'bg-blue-50 text-blue-700 border-blue-200',
+                iconClass: 'text-blue-600',
             };
         case 'ditindaklanjuti':
             return {
-                label: 'Ditindaklanjuti',
+                label: 'Diproses',
                 icon: Wrench,
-                bgClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                iconClass: 'text-indigo-600',
+                bgClass: 'bg-blue-50 text-blue-700 border-blue-200',
+                iconClass: 'text-blue-600',
             };
         case 'selesai':
             return {
@@ -58,8 +58,8 @@ const config = computed(() => {
             return {
                 label: 'Ditolak',
                 icon: XCircle,
-                bgClass: 'bg-rose-50 text-rose-700 border-rose-200',
-                iconClass: 'text-rose-600',
+                bgClass: 'bg-slate-100 text-slate-600 border-slate-300',
+                iconClass: 'text-slate-500',
             };
         default:
             return {
@@ -93,10 +93,10 @@ const sizeClasses = computed(() => {
 </script>
 
 <template>
-    <div class="inline-flex items-center">
+    <div class="inline-flex flex-wrap items-center gap-1.5">
         <span 
             :class="[
-                'inline-flex items-center font-medium rounded-full border shadow-xs',
+                'inline-flex items-center font-semibold rounded-full border',
                 config.bgClass,
                 sizeClasses.container
             ]"
@@ -107,11 +107,11 @@ const sizeClasses = computed(() => {
 
         <span 
             v-if="isOverdue && status !== 'selesai' && status !== 'ditolak'"
-            class="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-300"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200"
             title="Laporan melewati batas SLA penanganan"
         >
             <AlertTriangle class="w-3 h-3 text-red-600" />
-            <span>Terlambat SLA</span>
+            <span>Lewat SLA</span>
         </span>
     </div>
 </template>

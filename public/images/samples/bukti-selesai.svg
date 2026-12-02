@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="cleanSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D1FAE5"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#cleanSky)"/>
+  <rect y="235" width="800" height="265" fill="#334155"/>
+  <rect y="220" width="800" height="18" fill="#CBD5E1"/>
+  <rect x="70" y="345" width="120" height="12" rx="6" fill="#FACC15"/>
+  <rect x="260" y="345" width="120" height="12" rx="6" fill="#FACC15"/>
+  <rect x="450" y="345" width="120" height="12" rx="6" fill="#FACC15"/>
+  <rect x="640" y="345" width="110" height="12" rx="6" fill="#FACC15"/>
+  <!-- Fresh asphalt / clean drain badge -->
+  <circle cx="400" cy="145" r="52" fill="#10B981"/>
+  <path d="M376 145 L393 162 L426 128" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="24" y="24" width="275" height="36" rx="10" fill="#065F46"/>
+  <text x="40" y="47" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="14" font-weight="bold">BUKTI PETUGAS: SELESAI DITANGANI</text>
+</svg>

@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Seed Categories (PRD Section 20.2)
+        // 1. Seed Categories
         $categoriesData = [
             [
                 'name' => 'Jalan Rusak',
@@ -59,43 +59,20 @@ class DatabaseSeeder extends Seeder
             $categories[$c['slug']] = Category::firstOrCreate(['slug' => $c['slug']], $c);
         }
 
-        // 2. Seed Wilayah (Kecamatan & Kelurahan di Jakarta Pusat sebagai sampel)
-        $kecGambir = Wilayah::firstOrCreate([
-            'nama' => 'Kecamatan Gambir',
+        // 2. Seed Wilayah Khusus Desa Suak, Kec. Sidomulyo, Kab. Lampung Selatan 35353
+        $kecSidomulyo = Wilayah::firstOrCreate([
+            'nama' => 'Kecamatan Sidomulyo',
             'tingkat' => 'kecamatan',
         ]);
 
-        $kelGambir = Wilayah::firstOrCreate([
-            'nama' => 'Kelurahan Gambir',
+        $desaSuak = Wilayah::firstOrCreate([
+            'nama' => 'Desa Suak',
             'tingkat' => 'kelurahan',
-            'parent_id' => $kecGambir->id,
-        ]);
-
-        $kelPetojo = Wilayah::firstOrCreate([
-            'nama' => 'Kelurahan Petojo Selatan',
-            'tingkat' => 'kelurahan',
-            'parent_id' => $kecGambir->id,
-        ]);
-
-        $kecMenteng = Wilayah::firstOrCreate([
-            'nama' => 'Kecamatan Menteng',
-            'tingkat' => 'kecamatan',
-        ]);
-
-        $kelMenteng = Wilayah::firstOrCreate([
-            'nama' => 'Kelurahan Menteng',
-            'tingkat' => 'kelurahan',
-            'parent_id' => $kecMenteng->id,
-        ]);
-
-        $kelCikini = Wilayah::firstOrCreate([
-            'nama' => 'Kelurahan Cikini',
-            'tingkat' => 'kelurahan',
-            'parent_id' => $kecMenteng->id,
+            'parent_id' => $kecSidomulyo->id,
         ]);
 
         // 3. Seed Users
-        $superAdmin = User::firstOrCreate(
+        User::firstOrCreate(
             ['email' => 'admin@laporruang.id'],
             [
                 'name' => 'Andi (Super Admin)',
@@ -108,10 +85,10 @@ class DatabaseSeeder extends Seeder
         $petugas = User::firstOrCreate(
             ['email' => 'petugas@laporruang.id'],
             [
-                'name' => 'Sari (Petugas Dinas)',
+                'name' => 'Sari (Petugas Desa Suak)',
                 'phone' => '081298765432',
                 'role' => User::ROLE_PETUGAS,
-                'wilayah_id' => $kecGambir->id,
+                'wilayah_id' => $desaSuak->id,
                 'password' => Hash::make('password'),
             ]
         );
@@ -119,89 +96,165 @@ class DatabaseSeeder extends Seeder
         $warga = User::firstOrCreate(
             ['email' => 'warga@laporruang.id'],
             [
-                'name' => 'Rina (Warga)',
+                'name' => 'Rina (Warga Desa Suak)',
                 'phone' => '081311223344',
                 'role' => User::ROLE_WARGA,
                 'password' => Hash::make('password'),
             ]
         );
 
-        // 4. Sample Reports for initial viewing
+        if (Report::count() > 0) {
+            return;
+        }
+
+        // 4. Sample Reports di wilayah Desa Suak, Kec. Sidomulyo, Lampung Selatan 35353
         $sampleReports = [
             [
-                'category_id' => $categories['jalan-rusak']->id,
-                'user_id' => $warga->id,
-                'title' => 'Lubang jalan cukup dalam di depan halte',
-                'description' => 'Ada lubang besar sekitar diameter 60cm dan kedalaman 10cm yang membahayakan pengendara motor saat malam hari atau hujan.',
-                'status' => Report::STATUS_DITERIMA,
-                'lat' => -6.175392,
-                'lng' => 106.827153,
-                'address' => 'Jl. Medan Merdeka Barat No. 12, Gambir',
-                'wilayah_id' => $kelGambir->id,
-                'reporter_name' => 'Rina',
-                'reporter_contact' => '081311223344',
-                'reported_at' => now()->subHours(2),
+                'data' => [
+                    'category_id' => $categories['jalan-rusak']->id,
+                    'user_id' => $warga->id,
+                    'title' => 'Jalan berlubang di akses utama Dusun I Desa Suak',
+                    'description' => 'Terdapat lubang jalan berdiameter sekitar 70 cm yang membahayakan pengendara motor terutama saat malam hari dan setelah hujan.',
+                    'status' => Report::STATUS_DITERIMA,
+                    'lat' => -5.628889,
+                    'lng' => 105.456111,
+                    'address' => 'Jl. Poros Desa Suak, Dusun I, Kec. Sidomulyo 35353',
+                    'wilayah_id' => $desaSuak->id,
+                    'reporter_name' => 'Anonim',
+                    'reported_at' => now()->subHours(2),
+                ],
+                'initial_photo' => '/images/samples/jalan-rusak.svg',
             ],
             [
-                'category_id' => $categories['lampu-mati']->id,
-                'user_id' => null,
-                'title' => 'Lampu PJU mati sepanjang 100 meter',
-                'description' => 'Tiga tiang lampu penerangan jalan umum mati total sejak 3 malam lalu sehingga jalanan gelap gulita dan rawan kriminalitas.',
-                'status' => Report::STATUS_DIVERIFIKASI,
-                'lat' => -6.182500,
-                'lng' => 106.832000,
-                'address' => 'Jl. Kebon Sirih Timur, Menteng',
-                'wilayah_id' => $kelMenteng->id,
-                'reporter_name' => 'Anonim',
-                'reporter_contact' => 'warga_menteng@mail.com',
-                'reported_at' => now()->subHours(10),
-                'verified_at' => now()->subHours(8),
+                'data' => [
+                    'category_id' => $categories['lampu-mati']->id,
+                    'user_id' => null,
+                    'title' => 'Lampu PJU padam di pertigaan arah Pantai Suak',
+                    'description' => 'Dua tiang lampu penerangan jalan umum di sekitar pertigaan Desa Suak padam sejak 2 malam lalu sehingga area persimpangan gelap.',
+                    'status' => Report::STATUS_DIVERIFIKASI,
+                    'lat' => -5.631200,
+                    'lng' => 105.453400,
+                    'address' => 'Simpang Pantai Suak, Desa Suak, Kec. Sidomulyo 35353',
+                    'wilayah_id' => $desaSuak->id,
+                    'reporter_name' => 'Anonim',
+                    'reported_at' => now()->subHours(10),
+                    'verified_at' => now()->subHours(8),
+                ],
+                'initial_photo' => '/images/samples/lampu-mati.svg',
             ],
             [
-                'category_id' => $categories['sampah']->id,
-                'user_id' => $warga->id,
-                'title' => 'Sampah liar menumpuk di pinggir trotoar',
-                'description' => 'Tumpukan sampah plastik dan limbah rumah tangga belum diangkut selama 4 hari dan menimbulkan bau menyengat.',
-                'status' => Report::STATUS_DITINDAKLANJUTI,
-                'lat' => -6.189000,
-                'lng' => 106.840000,
-                'address' => 'Jl. Cikini Raya No. 45, Cikini',
-                'wilayah_id' => $kelCikini->id,
-                'reporter_name' => 'Budi Santoso',
-                'reporter_contact' => 'budi@gmail.com',
-                'reported_at' => now()->subDays(1),
-                'verified_at' => now()->subHours(20),
-                'handled_at' => now()->subHours(6),
+                'data' => [
+                    'category_id' => $categories['sampah']->id,
+                    'user_id' => $warga->id,
+                    'title' => 'Tumpukan sampah di pinggir jalan Dusun II Suak',
+                    'description' => 'Sampah rumah tangga dan plastik menumpuk di bahu jalan sejak 3 hari terakhir dan mulai menimbulkan bau tidak sedap.',
+                    'status' => Report::STATUS_DITINDAKLANJUTI,
+                    'lat' => -5.626500,
+                    'lng' => 105.459200,
+                    'address' => 'Dusun II Desa Suak, Kec. Sidomulyo 35353',
+                    'wilayah_id' => $desaSuak->id,
+                    'reporter_name' => 'Anonim',
+                    'reported_at' => now()->subHours(30),
+                    'verified_at' => now()->subHours(20),
+                    'handled_at' => now()->subHours(6),
+                ],
+                'initial_photo' => '/images/samples/sampah.svg',
             ],
             [
-                'category_id' => $categories['banjir']->id,
-                'user_id' => null,
-                'title' => 'Genangan air setinggi 30 cm setelah hujan deras',
-                'description' => 'Saluran drainase mampet di persimpangan jalan menyebabkan air meluap ke badan jalan.',
-                'status' => Report::STATUS_SELESAI,
-                'lat' => -6.170000,
-                'lng' => 106.819000,
-                'address' => 'Jl. Suryopranoto, Petojo Selatan',
-                'wilayah_id' => $kelPetojo->id,
-                'reporter_name' => 'Warga Petojo',
-                'reporter_contact' => '085712345678',
-                'reported_at' => now()->subDays(2),
-                'verified_at' => now()->subDays(2)->addHours(2),
-                'handled_at' => now()->subDays(1),
-                'completed_at' => now()->subHours(5),
+                'data' => [
+                    'category_id' => $categories['banjir']->id,
+                    'user_id' => null,
+                    'title' => 'Genangan air di sekitar saluran irigasi Desa Suak',
+                    'description' => 'Saluran drainase tersumbat sedimen dan ranting sehingga air meluap ke badan jalan saat hujan deras.',
+                    'status' => Report::STATUS_SELESAI,
+                    'lat' => -5.633100,
+                    'lng' => 105.458100,
+                    'address' => 'Dusun III Desa Suak, Kec. Sidomulyo 35353',
+                    'wilayah_id' => $desaSuak->id,
+                    'reporter_name' => 'Anonim',
+                    'reported_at' => now()->subDays(2),
+                    'verified_at' => now()->subDays(2)->addHours(2),
+                    'handled_at' => now()->subDays(1),
+                    'completed_at' => now()->subHours(5),
+                ],
+                'initial_photo' => '/images/samples/banjir.svg',
+                'proof_photo' => '/images/samples/bukti-selesai.svg',
+            ],
+            [
+                'data' => [
+                    'category_id' => $categories['jalan-rusak']->id,
+                    'user_id' => null,
+                    'title' => 'Bahu jalan tergerus air dekat Balai Desa Suak',
+                    'description' => 'Lapisan aspal di tepi jalan mulai amblas selebar 1 meter akibat aliran air hujan yang menggerus tepian.',
+                    'status' => Report::STATUS_SELESAI,
+                    'lat' => -5.627400,
+                    'lng' => 105.454700,
+                    'address' => 'Dekat Balai Desa Suak, Kec. Sidomulyo 35353',
+                    'wilayah_id' => $desaSuak->id,
+                    'reporter_name' => 'Anonim',
+                    'reported_at' => now()->subDays(3),
+                    'verified_at' => now()->subDays(3)->addHours(1),
+                    'handled_at' => now()->subDays(2),
+                    'completed_at' => now()->subDays(1)->addHours(4),
+                ],
+                'initial_photo' => '/images/samples/jalan-rusak.svg',
+                'proof_photo' => '/images/samples/bukti-selesai.svg',
+            ],
+            [
+                'data' => [
+                    'category_id' => $categories['banjir']->id,
+                    'user_id' => null,
+                    'title' => 'Gorong-gorong tersumbat di pesisir Dusun IV Suak',
+                    'description' => 'Air hujan tertahan di gorong-gorong dan menggenangi akses warga menuju area tambak dan pantai.',
+                    'status' => Report::STATUS_DIVERIFIKASI,
+                    'lat' => -5.630500,
+                    'lng' => 105.451800,
+                    'address' => 'Dusun IV Pesisir, Desa Suak, Kec. Sidomulyo 35353',
+                    'wilayah_id' => $desaSuak->id,
+                    'reporter_name' => 'Anonim',
+                    'reported_at' => now()->subHours(18),
+                    'verified_at' => now()->subHours(14),
+                ],
+                'initial_photo' => '/images/samples/banjir.svg',
             ],
         ];
 
-        foreach ($sampleReports as $index => $repData) {
+        $firstReport = null;
+
+        foreach ($sampleReports as $index => $item) {
+            $repData = $item['data'];
             $report = Report::create($repData);
 
-            // Create initial status log
+            if ($index === 0) {
+                $firstReport = $report;
+            }
+
+            if (! empty($item['initial_photo'])) {
+                ReportPhoto::create([
+                    'report_id' => $report->id,
+                    'type' => 'laporan',
+                    'path' => $item['initial_photo'],
+                    'caption' => 'Foto laporan awal warga',
+                    'uploaded_by' => $repData['user_id'] ?? null,
+                ]);
+            }
+
+            if (! empty($item['proof_photo'])) {
+                ReportPhoto::create([
+                    'report_id' => $report->id,
+                    'type' => 'penanganan',
+                    'path' => $item['proof_photo'],
+                    'caption' => 'Bukti penanganan lapangan telah tuntas oleh petugas Desa Suak',
+                    'uploaded_by' => $petugas->id,
+                ]);
+            }
+
             ReportStatusLog::create([
                 'report_id' => $report->id,
                 'from_status' => null,
                 'to_status' => Report::STATUS_DITERIMA,
                 'actor_id' => $repData['user_id'] ?? null,
-                'note' => 'Laporan dibuat oleh warga',
+                'note' => 'Laporan dibuat oleh warga Desa Suak',
                 'created_at' => $repData['reported_at'],
             ]);
 
@@ -211,7 +264,7 @@ class DatabaseSeeder extends Seeder
                     'from_status' => Report::STATUS_DITERIMA,
                     'to_status' => Report::STATUS_DIVERIFIKASI,
                     'actor_id' => $petugas->id,
-                    'note' => 'Lokasi dan kategori laporan telah dikonfirmasi oleh petugas',
+                    'note' => 'Lokasi dan kategori laporan telah dikonfirmasi oleh petugas Desa Suak',
                     'created_at' => $report->verified_at,
                 ]);
             }
@@ -222,7 +275,7 @@ class DatabaseSeeder extends Seeder
                     'from_status' => Report::STATUS_DIVERIFIKASI,
                     'to_status' => Report::STATUS_DITINDAKLANJUTI,
                     'actor_id' => $petugas->id,
-                    'note' => 'Tim lapangan telah ditugaskan untuk melakukan penanganan',
+                    'note' => 'Tim lapangan telah ditugaskan untuk melakukan penanganan di Desa Suak',
                     'created_at' => $report->handled_at,
                 ]);
             }
@@ -233,10 +286,54 @@ class DatabaseSeeder extends Seeder
                     'from_status' => Report::STATUS_DITINDAKLANJUTI,
                     'to_status' => Report::STATUS_SELESAI,
                     'actor_id' => $petugas->id,
-                    'note' => 'Pembersihan saluran dan penyedotan genangan telah selesai dilakukan',
+                    'note' => 'Penanganan lapangan selesai dan foto bukti telah diunggah',
                     'created_at' => $report->completed_at,
                 ]);
             }
+        }
+
+        // Contoh laporan duplikat di Desa Suak
+        if ($firstReport) {
+            $dupReport = Report::create([
+                'category_id' => $categories['jalan-rusak']->id,
+                'user_id' => null,
+                'title' => 'Jalan rusak di depan akses utama Dusun I Suak',
+                'description' => 'Lubang di jalan utama Dusun I Desa Suak sangat mengganggu kendaraan roda dua maupun roda empat.',
+                'status' => Report::STATUS_DITOLAK,
+                'is_duplicate' => true,
+                'parent_report_id' => $firstReport->id,
+                'rejection_reason' => "Ditandai sebagai duplikat dari laporan induk #{$firstReport->report_no}.",
+                'lat' => -5.629050,
+                'lng' => 105.456280,
+                'address' => 'Jl. Poros Desa Suak, Dusun I, Kec. Sidomulyo 35353',
+                'wilayah_id' => $desaSuak->id,
+                'reporter_name' => 'Anonim',
+                'reported_at' => now()->subHours(1),
+            ]);
+
+            ReportPhoto::create([
+                'report_id' => $dupReport->id,
+                'type' => 'laporan',
+                'path' => '/images/samples/jalan-rusak.svg',
+                'caption' => 'Foto laporan warga',
+            ]);
+
+            ReportStatusLog::create([
+                'report_id' => $dupReport->id,
+                'from_status' => null,
+                'to_status' => Report::STATUS_DITERIMA,
+                'note' => 'Laporan dibuat oleh Anonim',
+                'created_at' => now()->subHours(1),
+            ]);
+
+            ReportStatusLog::create([
+                'report_id' => $dupReport->id,
+                'from_status' => Report::STATUS_DITERIMA,
+                'to_status' => Report::STATUS_DITOLAK,
+                'actor_id' => $petugas->id,
+                'note' => "Ditandai sebagai duplikat dari laporan #{$firstReport->report_no}. Lokasi kejadian sama.",
+                'created_at' => now()->subMinutes(35),
+            ]);
         }
     }
 }

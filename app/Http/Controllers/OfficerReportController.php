@@ -10,11 +10,45 @@ use App\Models\ReportStatusLog;
 use App\Models\Wilayah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class OfficerReportController extends Controller
 {
+    /**
+     * Terapkan batas wilayah kerja petugas jika bukan Super Admin.
+     */
+    private function applyOfficerScope($query, $user): void
+    {
+        if (! $user->isSuperAdmin() && $user->wilayah_id) {
+            $query->where(function ($q) use ($user) {
+                $q->where('wilayah_id', $user->wilayah_id)
+                  ->orWhereHas('wilayah', function ($sub) use ($user) {
+                      $sub->where('parent_id', $user->wilayah_id);
+                  });
+            });
+        }
+    }
+
+    /**
+     * Pastikan petugas memiliki akses ke laporan pada wilayah kerjanya.
+     */
+    private function authorizeReportAccess($user, Report $report): void
+    {
+        if ($user->isSuperAdmin() || ! $user->wilayah_id) {
+            return;
+        }
+
+        $report->loadMissing('wilayah');
+        $inScope = $report->wilayah_id === $user->wilayah_id
+            || ($report->wilayah && $report->wilayah->parent_id === $user->wilayah_id);
+
+        if (! $inScope) {
+            abort(403, 'Laporan ini berada di luar wilayah tugas Anda.');
+        }
+    }
+
     /**
      * T-04: Antrean Kerja Petugas (PET-01)
      */
@@ -25,15 +59,7 @@ class OfficerReportController extends Controller
         $query = Report::with(['category', 'wilayah', 'photos'])
             ->withCount('duplicates');
 
-        // Jika petugas wilayah spesifik (bukan super admin), filter wilayahnya
-        if (!$user->isSuperAdmin() && $user->wilayah_id) {
-            $query->where(function ($q) use ($user) {
-                $q->where('wilayah_id', $user->wilayah_id)
-                  ->orWhereHas('wilayah', function ($sub) use ($user) {
-                      $sub->where('parent_id', $user->wilayah_id);
-                  });
-            });
-        }
+        $this->applyOfficerScope($query, $user);
 
         // Filter status
         if ($request->filled('status')) {
@@ -66,22 +92,33 @@ class OfficerReportController extends Controller
                   ->where('reported_at', '<', now()->subHours(24));
         }
 
+        $mapReports = (clone $query)->latest('reported_at')->limit(100)->get();
         $reports = $query->latest('reported_at')->paginate(15)->withQueryString();
 
-        // Hitung metrik antrean
+        // Hitung metrik antrean sesuai cakupan wilayah petugas
+        $statsBase = Report::query();
+        $this->applyOfficerScope($statsBase, $user);
+
+        $totalCount = (clone $statsBase)->count();
+        $selesaiCount = (clone $statsBase)->where('status', Report::STATUS_SELESAI)->count();
+        $ditolakCount = (clone $statsBase)->where('status', Report::STATUS_DITOLAK)->count();
+        $validCount = max(0, $totalCount - $ditolakCount);
+
         $queueStats = [
-            'total' => Report::count(),
-            'diterima' => Report::where('status', Report::STATUS_DITERIMA)->count(),
-            'diverifikasi' => Report::where('status', Report::STATUS_DIVERIFIKASI)->count(),
-            'ditindaklanjuti' => Report::where('status', Report::STATUS_DITINDAKLANJUTI)->count(),
-            'selesai' => Report::where('status', Report::STATUS_SELESAI)->count(),
-            'ditolak' => Report::where('status', Report::STATUS_DITOLAK)->count(),
-            'terlambat' => Report::whereNotIn('status', [Report::STATUS_SELESAI, Report::STATUS_DITOLAK])
+            'total' => $totalCount,
+            'diterima' => (clone $statsBase)->where('status', Report::STATUS_DITERIMA)->count(),
+            'diverifikasi' => (clone $statsBase)->where('status', Report::STATUS_DIVERIFIKASI)->count(),
+            'ditindaklanjuti' => (clone $statsBase)->where('status', Report::STATUS_DITINDAKLANJUTI)->count(),
+            'selesai' => $selesaiCount,
+            'ditolak' => $ditolakCount,
+            'terlambat' => (clone $statsBase)->whereNotIn('status', [Report::STATUS_SELESAI, Report::STATUS_DITOLAK])
                                 ->where('reported_at', '<', now()->subHours(24))->count(),
+            'completion_rate' => $validCount > 0 ? round(($selesaiCount / $validCount) * 100) : 0,
         ];
 
         return Inertia::render('Officer/Dashboard', [
             'reports' => $reports,
+            'mapReports' => $mapReports,
             'categories' => Category::where('is_active', true)->get(),
             'wilayahList' => Wilayah::all(),
             'filters' => $request->only(['status', 'category_id', 'wilayah_id', 'q', 'overdue_only']),
@@ -94,6 +131,8 @@ class OfficerReportController extends Controller
      */
     public function show(Report $report): Response
     {
+        $this->authorizeReportAccess(auth()->user(), $report);
+
         $report->load([
             'category',
             'wilayah',
@@ -115,6 +154,8 @@ class OfficerReportController extends Controller
      */
     public function updateStatus(Request $request, Report $report)
     {
+        $this->authorizeReportAccess(auth()->user(), $report);
+
         $validated = $request->validate([
             'status' => ['required', 'in:diterima,diverifikasi,ditindaklanjuti,selesai,ditolak'],
             'note' => ['required', 'string', 'min:5', 'max:500'],
@@ -195,6 +236,8 @@ class OfficerReportController extends Controller
      */
     public function markDuplicate(Request $request, Report $report)
     {
+        $this->authorizeReportAccess(auth()->user(), $report);
+
         $validated = $request->validate([
             'parent_report_no' => ['required', 'exists:reports,report_no'],
             'note' => ['nullable', 'string', 'max:255'],
@@ -237,5 +280,53 @@ class OfficerReportController extends Controller
         });
 
         return redirect()->back()->with('success', "Laporan ditandai sebagai duplikat dari #{$parent->report_no}.");
+    }
+
+    /**
+     * Hapus Laporan yang Sudah Ditindaklanjuti atau Selesai
+     */
+    public function destroy(Report $report)
+    {
+        $this->authorizeReportAccess(auth()->user(), $report);
+
+        if (! in_array($report->status, [Report::STATUS_SELESAI, Report::STATUS_DITINDAKLANJUTI], true)) {
+            return redirect()->back()->with('error', 'Laporan hanya dapat dihapus apabila berstatus Ditindaklanjuti atau Selesai.');
+        }
+
+        $reportNo = $report->report_no;
+
+        DB::transaction(function () use ($report) {
+            $report->loadMissing('photos');
+
+            foreach ($report->photos as $photo) {
+                $path = $photo->path;
+                if ($path && ! str_starts_with($path, '/') && ! str_starts_with($path, 'http://') && ! str_starts_with($path, 'https://')) {
+                    Storage::disk('public')->delete($path);
+                }
+            }
+
+            // Lepas referensi laporan duplikat jika ada yang merujuk ke laporan ini
+            Report::where('parent_report_id', $report->id)->update(['parent_report_id' => null]);
+
+            $report->photos()->delete();
+            $report->statusLogs()->delete();
+
+            AuditLog::create([
+                'actor_id' => auth()->id(),
+                'action' => 'delete_report',
+                'entity' => 'Report',
+                'entity_id' => $report->id,
+                'payload' => [
+                    'report_no' => $report->report_no,
+                    'title' => $report->title,
+                    'status' => $report->status,
+                ],
+                'created_at' => now(),
+            ]);
+
+            $report->delete();
+        });
+
+        return redirect()->route('dashboard')->with('success', "Laporan {$reportNo} berhasil dihapus.");
     }
 }

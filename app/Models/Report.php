@@ -51,6 +51,10 @@ class Report extends Model
         'completed_at' => 'datetime',
     ];
 
+    protected $appends = [
+        'is_overdue',
+    ];
+
     protected static function booted(): void
     {
         static::creating(function (Report $report) {

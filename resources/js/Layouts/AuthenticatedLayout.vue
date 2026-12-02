@@ -15,7 +15,7 @@ const showingNavigationDropdown = ref(false);
 <template>
     <div>
         <div class="min-h-screen bg-slate-50 font-sans">
-            <nav class="border-b border-slate-200 bg-white sticky top-0 z-30 shadow-xs">
+            <nav class="border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-30">
                 <!-- Primary Navigation Menu -->
                 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div class="flex h-16 justify-between items-center">
@@ -28,18 +28,18 @@ const showingNavigationDropdown = ref(false);
                             </div>
 
                             <!-- Navigation Links -->
-                            <div class="hidden space-x-2 sm:flex">
+                            <div class="hidden space-x-1.5 sm:flex items-center">
                                 <NavLink
                                     :href="route('dashboard')"
-                                    :active="route().current('dashboard')"
+                                    :active="route().current('dashboard') || route().current('officer.reports.show')"
                                 >
-                                    Antrean Kerja Petugas
+                                    Antrean Kerja
                                 </NavLink>
                                 <NavLink
                                     :href="route('home')"
                                     :active="route().current('home')"
                                 >
-                                    Peta Sebaran Publik
+                                    Peta Publik
                                 </NavLink>
                                 <NavLink
                                     :href="route('reports.create')"
@@ -50,7 +50,11 @@ const showingNavigationDropdown = ref(false);
                             </div>
                         </div>
 
-                        <div class="hidden sm:flex sm:items-center sm:gap-3">
+                        <div class="hidden sm:flex sm:items-center sm:gap-2">
+                            <!-- Wilayah Scope Badge -->
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                {{ $page.props.auth.user.wilayah?.nama || 'Semua Wilayah' }}
+                            </span>
                             <!-- User Role Badge -->
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-100 text-blue-800">
                                 {{ $page.props.auth.user.role || 'Petugas' }}
@@ -176,7 +180,7 @@ const showingNavigationDropdown = ref(false);
             </div>
 
             <!-- Page Heading -->
-            <header class="bg-white shadow-2xs border-b border-slate-200" v-if="$slots.header">
+            <header class="bg-white shadow-sm border-b border-slate-200" v-if="$slots.header">
                 <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
                     <slot name="header" />
                 </div>

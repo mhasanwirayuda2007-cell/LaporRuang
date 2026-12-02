@@ -23,11 +23,11 @@ class ReportPhoto extends Model
 
     public function getUrlAttribute(): string
     {
-        if (str_starts_with($this->path, 'http://') || str_starts_with($this->path, 'https://')) {
+        if (str_starts_with($this->path, 'http://') || str_starts_with($this->path, 'https://') || str_starts_with($this->path, '/')) {
             return $this->path;
         }
 
-        return Storage::url($this->path);
+        return '/storage/' . ltrim($this->path, '/');
     }
 
     public function report(): BelongsTo

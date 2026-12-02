@@ -1,36 +1,49 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import ReportMap from '@/Components/ReportMap.vue';
 import Modal from '@/Components/Modal.vue';
-import { 
-    Inbox, 
-    CheckCircle2, 
-    Wrench, 
-    CheckCheck, 
-    XCircle, 
-    AlertTriangle, 
-    Filter, 
-    Search, 
-    Eye, 
-    Upload, 
-    Layers, 
-    FileText,
-    Copy,
-    ChevronRight,
+import {
+    AlertTriangle,
+    Search,
+    Eye,
     MapPin,
-    Clock
+    Map as MapIcon,
+    Table as TableIcon,
+    Download,
+    CheckCircle2,
+    Trash2,
 } from 'lucide-vue-next';
 
 const props = defineProps({
     reports: Object,
+    mapReports: {
+        type: Array,
+        default: () => [],
+    },
     categories: Array,
     wilayahList: Array,
     filters: Object,
     queueStats: Object,
 });
 
+const page = usePage();
+const region = computed(() => page.props.region || {
+    full_name: 'Desa Suak, Kec. Sidomulyo, Kab. Lampung Selatan, Lampung 35353',
+    center_lat: -5.628889,
+    center_lng: 105.456111,
+    radius_km: 3.5,
+});
+
+const geofence = computed(() => ({
+    lat: Number(region.value.center_lat),
+    lng: Number(region.value.center_lng),
+    radiusMeters: Number(region.value.radius_km) * 1000,
+}));
+
+const viewMode = ref('table');
 const search = ref(props.filters.q || '');
 const selectedStatus = ref(props.filters.status || '');
 const selectedCategory = ref(props.filters.category_id || '');
@@ -65,16 +78,24 @@ const activeReport = ref(null);
 const proofFileInput = ref(null);
 
 const statusForm = useForm({
+    _method: 'patch',
     status: '',
     note: '',
     rejection_reason: '',
     proof_photos: [],
 });
 
+const proofPhotoErrors = computed(() => {
+    return Object.entries(statusForm.errors)
+        .filter(([key]) => key === 'proof_photos' || key.startsWith('proof_photos.'))
+        .map(([, msg]) => msg);
+});
+
 const openStatusModal = (report) => {
     activeReport.value = report;
     statusForm.reset();
     statusForm.clearErrors();
+    statusForm._method = 'patch';
     // Default next status
     if (report.status === 'diterima') statusForm.status = 'diverifikasi';
     else if (report.status === 'diverifikasi') statusForm.status = 'ditindaklanjuti';
@@ -87,6 +108,7 @@ const openStatusModal = (report) => {
 const closeStatusModal = () => {
     isStatusModalOpen.value = false;
     activeReport.value = null;
+    if (proofFileInput.value) proofFileInput.value.value = '';
 };
 
 const handleProofPhotos = (e) => {
@@ -96,10 +118,44 @@ const handleProofPhotos = (e) => {
 const submitStatusUpdate = () => {
     if (!activeReport.value) return;
 
-    statusForm.patch(route('officer.reports.status', activeReport.value.id), {
+    statusForm.post(route('officer.reports.status', activeReport.value.id), {
         forceFormData: true,
+        preserveScroll: true,
         onSuccess: () => {
             closeStatusModal();
+        },
+    });
+};
+
+// Modal Hapus Laporan (hanya status ditindaklanjuti / selesai)
+const isDeleteModalOpen = ref(false);
+const reportToDelete = ref(null);
+const isDeleting = ref(false);
+
+const canDeleteReport = (report) => ['selesai', 'ditindaklanjuti'].includes(report?.status);
+
+const openDeleteModal = (report) => {
+    if (!canDeleteReport(report)) return;
+    reportToDelete.value = report;
+    isDeleteModalOpen.value = true;
+};
+
+const closeDeleteModal = () => {
+    isDeleteModalOpen.value = false;
+    reportToDelete.value = null;
+};
+
+const confirmDeleteReport = () => {
+    if (!reportToDelete.value) return;
+    isDeleting.value = true;
+
+    router.delete(route('officer.reports.destroy', reportToDelete.value.id), {
+        preserveScroll: true,
+        onFinish: () => {
+            isDeleting.value = false;
+        },
+        onSuccess: () => {
+            closeDeleteModal();
         },
     });
 };
@@ -112,6 +168,39 @@ const formatDate = (isoString) => {
         hour: '2-digit',
         minute: '2-digit',
     }).format(new Date(isoString));
+};
+
+const exportCsv = () => {
+    const rows = props.mapReports || [];
+    if (!rows.length) return;
+
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Nomor', 'Judul', 'Kategori', 'Status', 'Terlambat SLA', 'Wilayah', 'Alamat', 'Lat', 'Lng', 'Waktu Lapor'];
+    const lines = [
+        headers.map(escapeCsv).join(','),
+        ...rows.map((r) =>
+            [
+                r.report_no,
+                r.title,
+                r.category?.name || '',
+                r.status,
+                r.is_overdue ? 'Ya' : 'Tidak',
+                r.wilayah?.nama || '',
+                r.address || '',
+                r.lat,
+                r.lng,
+                r.reported_at,
+            ].map(escapeCsv).join(',')
+        ),
+    ];
+
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `laporan-laporruang-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
 };
 </script>
 
@@ -130,8 +219,23 @@ const formatDate = (isoString) => {
                     </p>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <Link :href="route('home')" target="_blank" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-bold text-emerald-700">
+                        <CheckCircle2 class="w-3.5 h-3.5" />
+                        <span>Penyelesaian: {{ queueStats.completion_rate ?? 0 }}%</span>
+                    </span>
+
+                    <button
+                        type="button"
+                        @click="exportCsv"
+                        :disabled="!mapReports.length"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                        <Download class="w-3.5 h-3.5" />
+                        <span>Export CSV</span>
+                    </button>
+
+                    <Link :href="route('home')" target="_blank" class="px-3 py-1.5 bg-slate-900 rounded-lg text-xs font-semibold text-white hover:bg-slate-800">
                         Lihat Peta Publik &rarr;
                     </Link>
                 </div>
@@ -139,121 +243,218 @@ const formatDate = (isoString) => {
         </template>
 
         <div class="py-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <!-- Queue Metrics Tabs -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <button 
-                    @click="filterByStatusTab('')"
-                    :class="[
-                        'p-3.5 rounded-xl border text-left transition',
-                        !selectedStatus && !overdueOnly ? 'bg-blue-600 text-white border-blue-600 shadow-md' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    ]"
-                >
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Semua</div>
-                    <div class="text-2xl font-black mt-1">{{ queueStats.total }}</div>
-                </button>
+            <!-- Executive KPI Row -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Laporan</div>
+                    <div class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums">{{ queueStats.total }}</div>
+                    <div class="text-xs text-slate-400 mt-1">Dalam wilayah tugas</div>
+                </div>
 
-                <button 
-                    @click="filterByStatusTab('diterima')"
-                    :class="[
-                        'p-3.5 rounded-xl border text-left transition',
-                        selectedStatus === 'diterima' ? 'bg-blue-600 text-white border-blue-600 shadow-md' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    ]"
-                >
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Diterima</div>
-                    <div class="text-2xl font-black mt-1">{{ queueStats.diterima }}</div>
-                </button>
+                <div class="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Antrean Aktif</div>
+                    <div class="text-3xl font-extrabold text-blue-700 mt-2 tabular-nums">
+                        {{ (queueStats.diterima || 0) + (queueStats.diverifikasi || 0) + (queueStats.ditindaklanjuti || 0) }}
+                    </div>
+                    <div class="text-xs text-blue-600/80 mt-1">
+                        {{ queueStats.diterima }} baru &bull; {{ queueStats.ditindaklanjuti }} ditindak
+                    </div>
+                </div>
 
-                <button 
-                    @click="filterByStatusTab('diverifikasi')"
-                    :class="[
-                        'p-3.5 rounded-xl border text-left transition',
-                        selectedStatus === 'diverifikasi' ? 'bg-amber-600 text-white border-amber-600 shadow-md' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    ]"
-                >
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Diverifikasi</div>
-                    <div class="text-2xl font-black mt-1">{{ queueStats.diverifikasi }}</div>
-                </button>
+                <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Selesai Ditangani</div>
+                    <div class="flex items-baseline gap-2 mt-2">
+                        <span class="text-3xl font-extrabold text-emerald-700 tabular-nums">{{ queueStats.selesai }}</span>
+                        <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tabular-nums">
+                            {{ queueStats.completion_rate ?? 0 }}%
+                        </span>
+                    </div>
+                    <div class="text-xs text-emerald-600/80 mt-1">Terverifikasi bukti foto</div>
+                </div>
 
-                <button 
-                    @click="filterByStatusTab('ditindaklanjuti')"
-                    :class="[
-                        'p-3.5 rounded-xl border text-left transition',
-                        selectedStatus === 'ditindaklanjuti' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    ]"
-                >
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Ditindak</div>
-                    <div class="text-2xl font-black mt-1">{{ queueStats.ditindaklanjuti }}</div>
-                </button>
-
-                <button 
-                    @click="filterByStatusTab('selesai')"
-                    :class="[
-                        'p-3.5 rounded-xl border text-left transition',
-                        selectedStatus === 'selesai' ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    ]"
-                >
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Selesai</div>
-                    <div class="text-2xl font-black mt-1">{{ queueStats.selesai }}</div>
-                </button>
-
-                <button 
+                <button
+                    type="button"
                     @click="filterByOverdueTab"
                     :class="[
-                        'p-3.5 rounded-xl border text-left transition',
-                        overdueOnly ? 'bg-red-600 text-white border-red-600 shadow-md' : 'bg-white text-red-700 border-red-200 hover:bg-red-50/50'
+                        'p-5 rounded-2xl border text-left shadow-sm transition',
+                        overdueOnly
+                            ? 'bg-red-600 text-white border-red-600 shadow-md'
+                            : 'bg-white text-red-700 border-red-200/90 hover:bg-red-50/40'
                     ]"
                 >
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80 flex items-center gap-1">
-                        <AlertTriangle class="w-3 h-3" />
+                    <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider opacity-90">
+                        <AlertTriangle class="w-3.5 h-3.5" />
                         <span>Terlambat SLA</span>
                     </div>
-                    <div class="text-2xl font-black mt-1">{{ queueStats.terlambat }}</div>
+                    <div class="text-3xl font-extrabold mt-2 tabular-nums">{{ queueStats.terlambat }}</div>
+                    <div class="text-xs mt-1 opacity-80">Klik untuk filter prioritas</div>
                 </button>
             </div>
 
-            <!-- Filter Controls -->
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div class="relative">
-                        <input 
-                            v-model="search" 
-                            @keydown.enter="applyFilters"
-                            type="text" 
-                            placeholder="Cari nomor, judul, atau isi..." 
-                            class="w-full text-xs pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:ring-blue-500"
-                        />
-                        <Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                    </div>
-
-                    <select 
-                        v-model="selectedCategory" 
-                        @change="applyFilters"
-                        class="text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-slate-700"
+            <!-- Unified Filter & View Switcher Toolbar -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
+                <!-- Status Pill Tabs -->
+                <div class="flex flex-wrap items-center gap-2 pb-3.5 border-b border-slate-100">
+                    <button
+                        type="button"
+                        @click="filterByStatusTab('')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
+                            !selectedStatus && !overdueOnly
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        ]"
                     >
-                        <option value="">Semua Kategori</option>
-                        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-                    </select>
-
-                    <select 
-                        v-model="selectedWilayah" 
-                        @change="applyFilters"
-                        class="text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-slate-700"
+                        Semua ({{ queueStats.total }})
+                    </button>
+                    <button
+                        type="button"
+                        @click="filterByStatusTab('diterima')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
+                            selectedStatus === 'diterima'
+                                ? 'bg-red-600 text-white border-red-600'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-red-300'
+                        ]"
                     >
-                        <option value="">Semua Wilayah</option>
-                        <option v-for="w in wilayahList" :key="w.id" :value="w.id">{{ w.nama }}</option>
-                    </select>
+                        Baru Melapor ({{ queueStats.diterima }})
+                    </button>
+                    <button
+                        type="button"
+                        @click="filterByStatusTab('diverifikasi')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
+                            selectedStatus === 'diverifikasi'
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                        ]"
+                    >
+                        Diverifikasi ({{ queueStats.diverifikasi }})
+                    </button>
+                    <button
+                        type="button"
+                        @click="filterByStatusTab('ditindaklanjuti')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
+                            selectedStatus === 'ditindaklanjuti'
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                        ]"
+                    >
+                        Ditindaklanjuti ({{ queueStats.ditindaklanjuti }})
+                    </button>
+                    <button
+                        type="button"
+                        @click="filterByStatusTab('selesai')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
+                            selectedStatus === 'selesai'
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                        ]"
+                    >
+                        Selesai ({{ queueStats.selesai }})
+                    </button>
+                    <button
+                        type="button"
+                        @click="filterByStatusTab('ditolak')"
+                        :class="[
+                            'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
+                            selectedStatus === 'ditolak'
+                                ? 'bg-slate-600 text-white border-slate-600'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                        ]"
+                    >
+                        Ditolak ({{ queueStats.ditolak }})
+                    </button>
                 </div>
 
-                <button 
-                    @click="applyFilters"
-                    class="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition"
-                >
-                    Terapkan Filter
-                </button>
+                <!-- Search, Select Filters & Table/Map Toggle -->
+                <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                    <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="relative flex items-center">
+                            <input
+                                v-model="search"
+                                @keydown.enter="applyFilters"
+                                type="text"
+                                placeholder="Cari nomor, judul, atau isi..."
+                                class="w-full text-xs pl-8 pr-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:border-blue-500 focus:ring-blue-500/20"
+                            />
+                            <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3" />
+                        </div>
+
+                        <select
+                            v-model="selectedCategory"
+                            @change="applyFilters"
+                            class="text-xs bg-slate-50/80 border border-slate-200 rounded-xl py-2.5 px-3 text-slate-700 focus:bg-white focus:border-blue-500 focus:ring-blue-500/20"
+                        >
+                            <option value="">Semua Kategori</option>
+                            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                        </select>
+
+                        <select
+                            v-model="selectedWilayah"
+                            @change="applyFilters"
+                            class="text-xs bg-slate-50/80 border border-slate-200 rounded-xl py-2.5 px-3 text-slate-700 focus:bg-white focus:border-blue-500 focus:ring-blue-500/20"
+                        >
+                            <option value="">Semua Wilayah</option>
+                            <option v-for="w in wilayahList" :key="w.id" :value="w.id">{{ w.nama }}</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                            <button
+                                type="button"
+                                @click="viewMode = 'table'"
+                                :class="[
+                                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition',
+                                    viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                ]"
+                            >
+                                <TableIcon class="w-3.5 h-3.5" />
+                                <span>Tabel</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="viewMode = 'map'"
+                                :class="[
+                                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition',
+                                    viewMode === 'map' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                ]"
+                            >
+                                <MapIcon class="w-3.5 h-3.5" />
+                                <span>Peta Leaflet</span>
+                            </button>
+                        </div>
+
+                        <button
+                            @click="applyFilters"
+                            class="px-4 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition"
+                        >
+                            Terapkan
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peta Sebaran Petugas (Leaflet.js) -->
+            <div v-if="viewMode === 'map'" class="space-y-3">
+                <ReportMap
+                    :reports="mapReports"
+                    :center="[region.center_lat, region.center_lng]"
+                    :zoom="14"
+                    :geofence="geofence"
+                    height="520px"
+                />
+                <div class="bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                    <span>Menampilkan <strong>{{ mapReports.length }}</strong> titik laporan sesuai filter wilayah &amp; status aktif.</span>
+                    <span class="text-slate-400">Klik marker untuk melihat ringkasan atau membuka detail laporan.</span>
+                </div>
             </div>
 
             <!-- Table Antrean Laporan -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div v-else class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
@@ -282,9 +483,14 @@ const formatDate = (isoString) => {
                                 </td>
 
                                 <td class="px-4 py-4 max-w-xs">
-                                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 mb-1">
-                                        {{ rep.category?.name }}
-                                    </span>
+                                    <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
+                                            {{ rep.category?.name }}
+                                        </span>
+                                        <span v-if="rep.duplicates_count > 0" class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                            {{ rep.duplicates_count }} Duplikat
+                                        </span>
+                                    </div>
                                     <div class="font-bold text-slate-900 truncate">{{ rep.title || rep.description }}</div>
                                     <div class="text-slate-500 line-clamp-1 text-[11px] mt-0.5">{{ rep.description }}</div>
                                 </td>
@@ -310,11 +516,28 @@ const formatDate = (isoString) => {
                                         <Eye class="w-4 h-4" />
                                     </Link>
 
+                                    <Link
+                                        :href="route('officer.reports.show', rep.id)"
+                                        class="px-3 py-1.5 bg-slate-100 text-slate-800 rounded-lg font-bold text-xs hover:bg-slate-200 transition inline-flex items-center"
+                                    >
+                                        Detail
+                                    </Link>
+
                                     <button 
                                         @click="openStatusModal(rep)"
                                         class="px-3 py-1.5 bg-blue-600 text-white rounded-lg font-bold text-xs hover:bg-blue-700 transition"
                                     >
                                         Proses Status
+                                    </button>
+
+                                    <button
+                                        v-if="canDeleteReport(rep)"
+                                        type="button"
+                                        @click="openDeleteModal(rep)"
+                                        class="p-2 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg inline-flex items-center transition"
+                                        title="Hapus laporan yang sudah selesai atau ditangani"
+                                    >
+                                        <Trash2 class="w-4 h-4" />
                                     </button>
                                 </td>
                             </tr>
@@ -328,17 +551,22 @@ const formatDate = (isoString) => {
                         Menampilkan {{ reports.from }} sampai {{ reports.to }} dari total {{ reports.total }} laporan
                     </div>
                     <div class="flex items-center gap-1">
-                        <Link 
-                            v-for="(link, i) in reports.links" 
-                            :key="i"
-                            :href="link.url || '#'"
-                            :class="[
-                                'px-2.5 py-1 rounded text-xs',
-                                link.active ? 'bg-blue-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100',
-                                !link.url ? 'opacity-40 cursor-not-allowed' : ''
-                            ]"
-                            v-html="link.label"
-                        />
+                        <template v-for="(link, i) in reports.links" :key="i">
+                            <Link
+                                v-if="link.url"
+                                :href="link.url"
+                                :class="[
+                                    'px-2.5 py-1 rounded text-xs',
+                                    link.active ? 'bg-blue-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'
+                                ]"
+                                v-html="link.label"
+                            />
+                            <span
+                                v-else
+                                class="px-2.5 py-1 rounded text-xs text-slate-400 opacity-50 cursor-not-allowed"
+                                v-html="link.label"
+                            />
+                        </template>
                     </div>
                 </div>
             </div>
@@ -369,6 +597,9 @@ const formatDate = (isoString) => {
                             <option value="selesai">Selesai (Penanganan tuntas)</option>
                             <option value="ditolak">Ditolak (Tidak memenuhi syarat / spam)</option>
                         </select>
+                        <p v-if="statusForm.errors.status" class="text-xs font-semibold text-red-600 mt-1">
+                            {{ statusForm.errors.status }}
+                        </p>
                     </div>
 
                     <!-- Jika Ditolak: Alasan Wajib (AC-03.4) -->
@@ -380,6 +611,9 @@ const formatDate = (isoString) => {
                             placeholder="Alasan penolakan akan ditampilkan di halaman publik pelapor..."
                             class="w-full text-xs border border-red-200 rounded-lg p-2.5 bg-red-50/30 text-red-900"
                         ></textarea>
+                        <p v-if="statusForm.errors.rejection_reason" class="text-xs font-semibold text-red-600">
+                            {{ statusForm.errors.rejection_reason }}
+                        </p>
                     </div>
 
                     <!-- Jika Selesai: Foto Bukti Wajib (AC-03.3) -->
@@ -388,12 +622,15 @@ const formatDate = (isoString) => {
                         <input 
                             ref="proofFileInput"
                             type="file" 
-                            accept="image/*" 
+                            accept="image/jpeg,image/png,image/webp" 
                             multiple 
                             @change="handleProofPhotos" 
                             class="text-xs text-slate-600"
                         />
-                        <p class="text-[11px] text-emerald-700">Wajib mengunggah minimal 1 foto hasil penanganan di lapangan.</p>
+                        <p class="text-[11px] text-emerald-700">Wajib mengunggah minimal 1 foto hasil penanganan di lapangan (maks. 5 MB/foto).</p>
+                        <p v-for="(err, idx) in proofPhotoErrors" :key="idx" class="text-xs font-semibold text-red-600">
+                            {{ err }}
+                        </p>
                     </div>
 
                     <!-- Catatan Petugas Wajib (AC-03.2) -->
@@ -405,6 +642,9 @@ const formatDate = (isoString) => {
                             placeholder="Tuliskan tindakan yang dilakukan, nama petugas pelaksana, atau jadwal penanganan..."
                             class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-blue-500"
                         ></textarea>
+                        <p v-if="statusForm.errors.note" class="text-xs font-semibold text-red-600 mt-1">
+                            {{ statusForm.errors.note }}
+                        </p>
                     </div>
 
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -424,6 +664,43 @@ const formatDate = (isoString) => {
                         </button>
                     </div>
                 </form>
+            </div>
+        </Modal>
+
+        <!-- Modal Konfirmasi Hapus Laporan -->
+        <Modal :show="isDeleteModalOpen" @close="closeDeleteModal" max-width="sm">
+            <div class="p-6 space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <Trash2 class="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Hapus Laporan?</h3>
+                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                            Anda akan menghapus laporan <strong class="font-mono text-slate-800">{{ reportToDelete?.report_no }}</strong>
+                            ({{ reportToDelete?.title || 'Laporan' }}) beserta foto dan riwayat statusnya secara permanen.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                        type="button"
+                        @click="closeDeleteModal"
+                        :disabled="isDeleting"
+                        class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        @click="confirmDeleteReport"
+                        :disabled="isDeleting"
+                        class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
+                    >
+                        {{ isDeleting ? 'Menghapus...' : 'Ya, Hapus Laporan' }}
+                    </button>
+                </div>
             </div>
         </Modal>
     </AuthenticatedLayout>

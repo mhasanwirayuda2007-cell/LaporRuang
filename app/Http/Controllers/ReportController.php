@@ -22,10 +22,24 @@ class ReportController extends Controller
      */
     public function index(Request $request): Response
     {
-        $categories = Category::where('is_active', true)->get();
+        $region = config('laporruang.region');
+        $centerLat = (float) $region['center_lat'];
+        $centerLng = (float) $region['center_lng'];
+        $latDelta = 0.05;
+        $lngDelta = 0.05;
+
+        $scopeToDesaSuak = function ($q) use ($centerLat, $centerLng, $latDelta, $lngDelta) {
+            $q->whereBetween('lat', [$centerLat - $latDelta, $centerLat + $latDelta])
+              ->whereBetween('lng', [$centerLng - $lngDelta, $centerLng + $lngDelta]);
+        };
+
+        $categories = Category::where('is_active', true)
+            ->withCount(['reports' => $scopeToDesaSuak])
+            ->get();
         $wilayahList = Wilayah::where('tingkat', 'kecamatan')->with('children')->get();
 
-        $query = Report::with(['category', 'wilayah', 'photos']);
+        $query = Report::with(['category', 'wilayah', 'photos'])
+            ->where($scopeToDesaSuak);
 
         // Filter kategori
         if ($request->filled('category')) {
@@ -60,14 +74,21 @@ class ReportController extends Controller
             });
         }
 
-        $reports = $query->latest('reported_at')->limit(100)->get();
+        $reports = $query->latest('reported_at')->limit(100)->get()
+            ->each(fn (Report $report) => $report->makeHidden(['reporter_contact', 'user_id']));
 
-        // Summary stats
+        // Summary stats khusus wilayah Desa Suak
+        $statsBase = Report::query()->where($scopeToDesaSuak);
+        $totalReports = (clone $statsBase)->count();
+        $completedReports = (clone $statsBase)->where('status', Report::STATUS_SELESAI)->count();
+        $validReports = (clone $statsBase)->where('status', '!=', Report::STATUS_DITOLAK)->count();
+
         $stats = [
-            'total' => Report::count(),
-            'diterima' => Report::where('status', Report::STATUS_DITERIMA)->count(),
-            'proses' => Report::whereIn('status', [Report::STATUS_DIVERIFIKASI, Report::STATUS_DITINDAKLANJUTI])->count(),
-            'selesai' => Report::where('status', Report::STATUS_SELESAI)->count(),
+            'total' => $totalReports,
+            'diterima' => (clone $statsBase)->where('status', Report::STATUS_DITERIMA)->count(),
+            'proses' => (clone $statsBase)->whereIn('status', [Report::STATUS_DIVERIFIKASI, Report::STATUS_DITINDAKLANJUTI])->count(),
+            'selesai' => $completedReports,
+            'completion_rate' => $validReports > 0 ? round(($completedReports / $validReports) * 100) : 0,
         ];
 
         return Inertia::render('Reports/Index', [
@@ -86,15 +107,32 @@ class ReportController extends Controller
     {
         $categories = Category::where('is_active', true)->get();
         $wilayahList = Wilayah::all();
+        $defaultWilayahId = Wilayah::where('nama', 'Desa Suak')->value('id');
 
         return Inertia::render('Reports/Create', [
             'categories' => $categories,
             'wilayahList' => $wilayahList,
+            'defaultWilayahId' => $defaultWilayahId,
         ]);
     }
 
     /**
-     * Simpan Laporan Warga Baru (US-01 / LPR-01..11)
+     * Hitung jarak antar dua koordinat dalam kilometer (Rumus Haversine).
+     */
+    private function haversineDistanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadiusKm = 6371.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return 2 * $earthRadiusKm * asin(min(1.0, sqrt($a)));
+    }
+
+    /**
+     * Simpan Laporan Warga Baru (Khusus Wilayah Desa Suak, Kec. Sidomulyo)
      */
     public function store(Request $request)
     {
@@ -102,42 +140,79 @@ class ReportController extends Controller
             'photos' => ['required', 'array', 'min:1', 'max:5'],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,png,webp,jpg', 'max:5120'], // max 5MB
             'category_id' => ['required', 'exists:categories,id'],
-            'lat' => ['required', 'numeric', 'between:-11.0,6.5'],
-            'lng' => ['required', 'numeric', 'between:95.0,141.0'],
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+            'user_lat' => ['required', 'numeric', 'between:-90,90'],
+            'user_lng' => ['required', 'numeric', 'between:-180,180'],
             'address' => ['nullable', 'string', 'max:255'],
             'wilayah_id' => ['nullable', 'exists:wilayah,id'],
-            'title' => ['nullable', 'string', 'max:150'],
             'description' => ['required', 'string', 'min:20', 'max:1000'],
-            'reporter_name' => ['nullable', 'string', 'max:100'],
-            'reporter_contact' => ['nullable', 'string', 'max:100'],
         ], [
-            'photos.required' => 'Wajib mengunggah minimal 1 foto bukti masalah.',
-            'photos.min' => 'Wajib mengunggah minimal 1 foto bukti masalah.',
+            'photos.required' => 'Wajib mengambil minimal 1 foto bukti masalah melalui kamera.',
+            'photos.min' => 'Wajib mengambil minimal 1 foto bukti masalah melalui kamera.',
             'photos.max' => 'Maksimal 5 foto per laporan.',
             'photos.*.max' => 'Ukuran setiap berkas foto maksimal 5 MB.',
             'category_id.required' => 'Pilih kategori masalah.',
             'lat.required' => 'Titik lokasi di peta wajib ditentukan.',
             'lng.required' => 'Titik lokasi di peta wajib ditentukan.',
+            'user_lat.required' => 'Verifikasi lokasi GPS perangkat wajib diaktifkan untuk melapor.',
+            'user_lng.required' => 'Verifikasi lokasi GPS perangkat wajib diaktifkan untuk melapor.',
             'description.required' => 'Keterangan masalah wajib diisi.',
             'description.min' => 'Keterangan masalah minimal 20 karakter.',
             'description.max' => 'Keterangan masalah maksimal 1.000 karakter.',
         ]);
 
-        return DB::transaction(function () use ($request, $validated) {
-            $cleanDescription = strip_tags($validated['description']);
+        $region = config('laporruang.region');
+        $centerLat = (float) $region['center_lat'];
+        $centerLng = (float) $region['center_lng'];
+        $radiusKm = (float) $region['radius_km'];
+        $regionName = $region['full_name'];
+
+        $userDistance = $this->haversineDistanceKm(
+            (float) $validated['user_lat'],
+            (float) $validated['user_lng'],
+            $centerLat,
+            $centerLng
+        );
+
+        if ($userDistance > $radiusKm) {
+            throw ValidationException::withMessages([
+                'user_location' => 'Anda terdeteksi berada di luar wilayah ' . $regionName . ' (jarak ' . number_format($userDistance, 1) . ' km). Anda tidak dapat melapor di luar wilayah tersebut.',
+            ]);
+        }
+
+        $pinDistance = $this->haversineDistanceKm(
+            (float) $validated['lat'],
+            (float) $validated['lng'],
+            $centerLat,
+            $centerLng
+        );
+
+        if ($pinDistance > $radiusKm) {
+            throw ValidationException::withMessages([
+                'lat' => 'Titik lokasi pada peta berada di luar batas wilayah ' . $regionName . '.',
+            ]);
+        }
+
+        $desaSuakId = Wilayah::where('nama', 'Desa Suak')->value('id') ?? ($validated['wilayah_id'] ?? null);
+
+        return DB::transaction(function () use ($request, $validated, $desaSuakId) {
+            $cleanDescription = trim(strip_tags($validated['description']));
+            $cleanAddress = isset($validated['address']) ? trim(strip_tags($validated['address'])) : null;
+            $autoTitle = mb_substr($cleanDescription, 0, 60) . (mb_strlen($cleanDescription) > 60 ? '...' : '');
 
             $report = Report::create([
                 'category_id' => $validated['category_id'],
                 'user_id' => auth()->id() ?? null,
-                'title' => $validated['title'] ?? (mb_substr($cleanDescription, 0, 60) . '...'),
+                'title' => $autoTitle,
                 'description' => $cleanDescription,
                 'status' => Report::STATUS_DITERIMA,
                 'lat' => $validated['lat'],
                 'lng' => $validated['lng'],
-                'address' => $validated['address'] ?? null,
-                'wilayah_id' => $validated['wilayah_id'] ?? null,
-                'reporter_name' => $validated['reporter_name'] ?? (auth()->check() ? auth()->user()->name : 'Anonim'),
-                'reporter_contact' => $validated['reporter_contact'] ?? (auth()->check() ? auth()->user()->email : null),
+                'address' => $cleanAddress !== '' ? $cleanAddress : null,
+                'wilayah_id' => $desaSuakId,
+                'reporter_name' => auth()->check() ? auth()->user()->name : 'Anonim',
+                'reporter_contact' => auth()->check() ? auth()->user()->email : null,
                 'reported_at' => now(),
             ]);
 
@@ -197,6 +272,12 @@ class ReportController extends Controller
                 'duplicates',
             ])
             ->firstOrFail();
+
+        // Lindungi privasi pelapor & petugas di halaman publik
+        $report->makeHidden(['reporter_contact', 'user_id']);
+        $report->statusLogs->each(function ($log) {
+            $log->actor?->makeHidden(['email', 'phone', 'email_verified_at', 'wilayah_id']);
+        });
 
         // Pisahkan foto laporan dan foto bukti penanganan
         $initialPhotos = $report->photos->where('type', 'laporan')->values();
