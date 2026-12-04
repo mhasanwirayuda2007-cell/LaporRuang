@@ -136,14 +136,18 @@ class ReportController extends Controller
      */
     public function store(Request $request)
     {
+        $isDemoMode = (bool) config('laporruang.demo_mode', false) && ! $request->boolean('disable_demo');
+        $userCoordRule = $isDemoMode ? 'nullable' : 'required';
+
         $validated = $request->validate([
             'photos' => ['required', 'array', 'min:1', 'max:5'],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,png,webp,jpg', 'max:5120'], // max 5MB
             'category_id' => ['required', 'exists:categories,id'],
             'lat' => ['required', 'numeric', 'between:-90,90'],
             'lng' => ['required', 'numeric', 'between:-180,180'],
-            'user_lat' => ['required', 'numeric', 'between:-90,90'],
-            'user_lng' => ['required', 'numeric', 'between:-180,180'],
+            'user_lat' => [$userCoordRule, 'numeric', 'between:-90,90'],
+            'user_lng' => [$userCoordRule, 'numeric', 'between:-180,180'],
+            'disable_demo' => ['nullable', 'boolean'],
             'address' => ['nullable', 'string', 'max:255'],
             'wilayah_id' => ['nullable', 'exists:wilayah,id'],
             'description' => ['required', 'string', 'min:20', 'max:1000'],
@@ -168,17 +172,19 @@ class ReportController extends Controller
         $radiusKm = (float) $region['radius_km'];
         $regionName = $region['full_name'];
 
-        $userDistance = $this->haversineDistanceKm(
-            (float) $validated['user_lat'],
-            (float) $validated['user_lng'],
-            $centerLat,
-            $centerLng
-        );
+        if (! $isDemoMode) {
+            $userDistance = $this->haversineDistanceKm(
+                (float) $validated['user_lat'],
+                (float) $validated['user_lng'],
+                $centerLat,
+                $centerLng
+            );
 
-        if ($userDistance > $radiusKm) {
-            throw ValidationException::withMessages([
-                'user_location' => 'Anda terdeteksi berada di luar wilayah ' . $regionName . ' (jarak ' . number_format($userDistance, 1) . ' km). Anda tidak dapat melapor di luar wilayah tersebut.',
-            ]);
+            if ($userDistance > $radiusKm) {
+                throw ValidationException::withMessages([
+                    'user_location' => 'Anda terdeteksi berada di luar wilayah ' . $regionName . ' (jarak ' . number_format($userDistance, 1) . ' km). Anda tidak dapat melapor di luar wilayah tersebut.',
+                ]);
+            }
         }
 
         $pinDistance = $this->haversineDistanceKm(

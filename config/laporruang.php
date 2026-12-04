@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'demo_mode' => filter_var(env('LAPORRUANG_DEMO_MODE', false), FILTER_VALIDATE_BOOL),
+
     'region' => [
         'name' => 'Desa Suak',
         'district' => 'Kec. Sidomulyo',

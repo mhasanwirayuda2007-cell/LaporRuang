@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            'demo_mode' => (bool) config('laporruang.demo_mode', false),
             'region' => config('laporruang.region'),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

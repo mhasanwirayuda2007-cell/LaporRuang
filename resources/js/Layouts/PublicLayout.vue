@@ -10,6 +10,7 @@ import {
     AlertCircle,
     Menu,
     X,
+    FlaskConical,
 } from 'lucide-vue-next';
 
 const page = usePage();
@@ -162,6 +163,25 @@ const handleSearch = () => {
                 </div>
             </div>
         </header>
+
+        <!-- Demo Mode Banner -->
+        <div v-if="$page.props.demo_mode" class="bg-amber-50 border-b border-amber-200 px-4 py-2 print:hidden">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-amber-900 text-xs">
+                <div class="flex items-center gap-2 font-medium">
+                    <FlaskConical class="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>
+                        <strong class="font-bold">Mode Demo Aktif:</strong>
+                        Pengunjung dari luar Desa Suak dapat mencoba mengirim laporan (GPS disimulasikan di Desa Suak).
+                    </span>
+                </div>
+                <Link
+                    :href="route('reports.create')"
+                    class="font-bold text-amber-900 underline hover:text-amber-700 shrink-0"
+                >
+                    Coba Buat Laporan &rarr;
+                </Link>
+            </div>
+        </div>
 
         <!-- Flash Alert Messages -->
         <div v-if="$page.props.flash?.success" class="bg-emerald-50 border-b border-emerald-200 px-4 py-3">

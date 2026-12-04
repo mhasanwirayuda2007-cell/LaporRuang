@@ -31,6 +31,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const demoMode = computed(() => Boolean(page.props.demo_mode));
 const region = computed(() => page.props.region || {
     full_name: 'Desa Suak, Kec. Sidomulyo, Kab. Lampung Selatan, Lampung 35353',
     center_lat: -5.628889,
@@ -338,6 +339,7 @@ const formatDate = (isoString) => {
                     :center="[region.center_lat, region.center_lng]"
                     :zoom="14"
                     :geofence="geofence"
+                    :auto-locate="!demoMode"
                     height="480px"
                 />
                 <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 bg-white px-4 py-3 rounded-2xl border border-slate-200/90 shadow-sm">

@@ -16,6 +16,7 @@ import {
     ShieldAlert,
     CheckCircle2,
     Crosshair,
+    FlaskConical,
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -28,6 +29,9 @@ const props = defineProps({
 });
 
 const page = usePage();
+const serverDemoMode = computed(() => Boolean(page.props.demo_mode));
+const demoDisabledByUser = ref(false);
+const demoMode = computed(() => serverDemoMode.value && !demoDisabledByUser.value);
 const region = computed(() => page.props.region || {
     full_name: 'Desa Suak, Kec. Sidomulyo, Kab. Lampung Selatan, Lampung 35353',
     center_lat: -5.628889,
@@ -51,6 +55,7 @@ const form = useForm({
     address: '',
     wilayah_id: props.defaultWilayahId || '',
     description: '',
+    disable_demo: false,
 });
 
 const locationStatus = ref('checking'); // 'checking' | 'allowed' | 'outside' | 'error'
@@ -78,11 +83,44 @@ const isPinInsideRegion = computed(() => {
     return dist <= Number(region.value.radius_km);
 });
 
-const isUserInsideRegion = computed(() => locationStatus.value === 'allowed');
+const isUserInsideRegion = computed(() => demoMode.value || locationStatus.value === 'allowed');
+
+const resetPinToRegionCenter = () => {
+    form.lat = Number(region.value.center_lat);
+    form.lng = Number(region.value.center_lng);
+};
+
+const useSimulatedLocation = () => {
+    locationError.value = '';
+    form.user_lat = Number(region.value.center_lat);
+    form.user_lng = Number(region.value.center_lng);
+    resetPinToRegionCenter();
+    userDistanceKm.value = 0;
+    locationStatus.value = 'demo';
+};
+
+const disableDemoMode = () => {
+    demoDisabledByUser.value = true;
+    form.disable_demo = true;
+    form.user_lat = null;
+    form.user_lng = null;
+    userDistanceKm.value = null;
+    verifyUserLocation();
+};
+
+const enableDemoMode = () => {
+    demoDisabledByUser.value = false;
+    form.disable_demo = false;
+    useSimulatedLocation();
+};
 
 const verifyUserLocation = () => {
     locationError.value = '';
     if (!navigator.geolocation) {
+        if (demoMode.value) {
+            useSimulatedLocation();
+            return;
+        }
         locationStatus.value = 'error';
         locationError.value = 'Browser Anda tidak mendukung GPS/Geolocation untuk memverifikasi lokasi di Desa Suak.';
         return;
@@ -108,11 +146,18 @@ const verifyUserLocation = () => {
                 locationStatus.value = 'allowed';
                 form.lat = uLat;
                 form.lng = uLng;
+            } else if (demoMode.value) {
+                locationStatus.value = 'demo';
+                resetPinToRegionCenter();
             } else {
                 locationStatus.value = 'outside';
             }
         },
         (err) => {
+            if (demoMode.value) {
+                useSimulatedLocation();
+                return;
+            }
             locationStatus.value = 'error';
             locationError.value = 'Gagal memverifikasi lokasi GPS (' + err.message + '). Aktifkan izin lokasi browser agar dapat melapor.';
         },
@@ -121,11 +166,16 @@ const verifyUserLocation = () => {
 };
 
 onMounted(() => {
-    verifyUserLocation();
+    if (demoMode.value) {
+        useSimulatedLocation();
+    } else {
+        verifyUserLocation();
+    }
 });
 
 const filePreviews = ref([]);
 const photoError = ref('');
+const isPermissionDenied = ref(false);
 const videoEl = ref(null);
 const canvasEl = ref(null);
 const isCameraOpen = ref(false);
@@ -159,6 +209,7 @@ const stopCamera = () => {
 
 const startCamera = async () => {
     photoError.value = '';
+    isPermissionDenied.value = false;
     if (form.photos.length >= 5) {
         photoError.value = 'Maksimal 5 foto per laporan.';
         return;
@@ -182,7 +233,10 @@ const startCamera = async () => {
                 },
                 audio: false,
             });
-        } catch {
+        } catch (firstErr) {
+            if (firstErr?.name === 'NotAllowedError' || firstErr?.name === 'PermissionDeniedError') {
+                throw firstErr;
+            }
             // Fallback bila kamera dengan facingMode tertentu tidak tersedia
             mediaStream = await navigator.mediaDevices.getUserMedia({
                 video: true,
@@ -198,7 +252,16 @@ const startCamera = async () => {
             await videoEl.value.play();
         }
     } catch (err) {
-        photoError.value = 'Gagal membuka kamera: ' + (err?.message || 'Izin kamera ditolak atau kamera tidak ditemukan.');
+        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+            isPermissionDenied.value = true;
+            photoError.value = 'Izin kamera ditolak oleh browser atau sistem perangkat.';
+        } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+            photoError.value = 'Kamera tidak ditemukan pada perangkat ini.';
+        } else if (err?.name === 'NotReadableError' || err?.name === 'TrackStartError') {
+            photoError.value = 'Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi lain lalu coba lagi.';
+        } else {
+            photoError.value = 'Gagal membuka kamera: ' + (err?.message || 'Izin kamera ditolak atau kamera tidak ditemukan.');
+        }
         stopCamera();
     } finally {
         isStartingCamera.value = false;
@@ -325,7 +388,52 @@ const submitReport = () => {
                 </p>
 
                 <!-- Verifikasi Lokasi Wilayah Desa Suak -->
-                <div class="mt-4">
+                <div class="mt-4 space-y-2.5">
+                    <div
+                        v-if="demoMode"
+                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900"
+                    >
+                        <div class="flex items-start gap-2.5">
+                            <FlaskConical class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <span>
+                                <strong>Mode Demo Aktif:</strong> Lokasi perangkat disimulasikan di pusat Desa Suak agar dapat diuji dari mana saja. Untuk membuat <strong>laporan asli</strong> dengan verifikasi GPS perangkat, nonaktifkan mode demo.
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                @click="resetPinToRegionCenter"
+                                class="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/60 font-bold text-amber-900 transition"
+                            >
+                                Pusatkan Pin
+                            </button>
+                            <button
+                                type="button"
+                                @click="disableDemoMode"
+                                class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 font-bold text-white transition"
+                            >
+                                Nonaktifkan Mode Demo
+                            </button>
+                        </div>
+                    </div>
+
+                    <div
+                        v-else-if="serverDemoMode && demoDisabledByUser"
+                        class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700"
+                    >
+                        <span>
+                            <strong>Mode Laporan Asli Aktif:</strong> Menggunakan verifikasi GPS nyata wilayah Desa Suak.
+                        </span>
+                        <button
+                            type="button"
+                            @click="enableDemoMode"
+                            class="font-bold text-blue-600 hover:underline shrink-0"
+                        >
+                            Aktifkan Mode Demo Lagi
+                        </button>
+                    </div>
+
+                    <template v-if="!demoMode">
                     <div
                         v-if="locationStatus === 'checking'"
                         class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-800"
@@ -394,6 +502,7 @@ const submitReport = () => {
                             Aktifkan / Coba Lagi
                         </button>
                     </div>
+                    </template>
 
                     <div v-if="form.errors.user_location || form.errors.user_lat" class="mt-2 text-xs font-bold text-red-600 flex items-center gap-1.5">
                         <AlertCircle class="w-4 h-4 shrink-0" />
@@ -534,9 +643,16 @@ const submitReport = () => {
                         </button>
                     </div>
 
-                    <div v-if="photoError" class="text-xs font-semibold text-red-600 flex items-center gap-1">
-                        <AlertCircle class="w-3.5 h-3.5 shrink-0" />
-                        <span>{{ photoError }}</span>
+                    <div v-if="photoError" class="rounded-xl bg-red-50 border border-red-200 p-3.5 text-xs text-red-700 space-y-1.5">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <AlertCircle class="w-4 h-4 shrink-0 text-red-600" />
+                            <span>{{ photoError }}</span>
+                        </div>
+                        <ul v-if="isPermissionDenied" class="list-disc pl-5 space-y-0.5 text-[11px] text-red-600">
+                            <li>Klik ikon <strong>pengaturan situs / gembok</strong> di sebelah kiri alamat URL browser, lalu ubah <strong>Kamera (Camera)</strong> menjadi <strong>Izinkan (Allow)</strong> dan muat ulang halaman.</li>
+                            <li>Jika di laptop Windows: buka <strong>Settings &rarr; Privacy &amp; security &rarr; Camera</strong> dan pastikan akses kamera aktif, serta pastikan kamera tidak tertutup/dimatikan tombol privasi laptop.</li>
+                            <li>Jika di HP membuka link dari WhatsApp/Instagram, buka link menggunakan browser <strong>Chrome</strong> atau <strong>Safari</strong> langsung.</li>
+                        </ul>
                     </div>
 
                     <div v-for="(err, idx) in photoValidationErrors" :key="idx" class="text-xs font-semibold text-red-600 flex items-center gap-1">
@@ -603,12 +719,22 @@ const submitReport = () => {
                         :center="[region.center_lat, region.center_lng]"
                         :zoom="14"
                         :geofence="geofence"
+                        :auto-locate="!demoMode"
                         height="320px" 
                     />
 
-                    <div v-if="!isPinInsideRegion" class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
-                        <AlertCircle class="w-4 h-4 shrink-0 text-red-600" />
-                        <span>Titik pin di peta berada di luar batas wilayah Desa Suak. Geser pin kembali ke dalam lingkaran biru.</span>
+                    <div v-if="!isPinInsideRegion" class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <AlertCircle class="w-4 h-4 shrink-0 text-red-600" />
+                            <span>Titik pin di peta berada di luar batas wilayah Desa Suak. Geser pin kembali ke dalam lingkaran biru.</span>
+                        </div>
+                        <button
+                            type="button"
+                            @click="resetPinToRegionCenter"
+                            class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold rounded-lg transition shrink-0"
+                        >
+                            Pusatkan ke Desa Suak
+                        </button>
                     </div>
 
                     <div v-if="form.errors.lat || form.errors.lng" class="text-xs font-semibold text-red-600 flex items-center gap-1">
