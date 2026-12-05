@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ReportMap from '@/Components/ReportMap.vue';
 import Modal from '@/Components/Modal.vue';
+import MotionCard from '@/Components/MotionCard.vue';
 import {
     AlertTriangle,
     Search,
@@ -245,13 +246,16 @@ const exportCsv = () => {
         <div class="py-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <!-- Executive KPI Row -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                <MotionCard :delay="0" class="rounded-2xl">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Laporan</div>
                     <div class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums">{{ queueStats.total }}</div>
                     <div class="text-xs text-slate-400 mt-1">Dalam wilayah tugas</div>
-                </div>
+                    </div>
+                </MotionCard>
 
-                <div class="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm">
+                <MotionCard :delay="0.06" class="rounded-2xl">
+                    <div class="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Antrean Aktif</div>
                     <div class="text-3xl font-extrabold text-blue-700 mt-2 tabular-nums">
                         {{ (queueStats.diterima || 0) + (queueStats.diverifikasi || 0) + (queueStats.ditindaklanjuti || 0) }}
@@ -259,9 +263,11 @@ const exportCsv = () => {
                     <div class="text-xs text-blue-600/80 mt-1">
                         {{ queueStats.diterima }} baru &bull; {{ queueStats.ditindaklanjuti }} ditindak
                     </div>
-                </div>
+                    </div>
+                </MotionCard>
 
-                <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
+                <MotionCard :delay="0.12" class="rounded-2xl">
+                    <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Selesai Ditangani</div>
                     <div class="flex items-baseline gap-2 mt-2">
                         <span class="text-3xl font-extrabold text-emerald-700 tabular-nums">{{ queueStats.selesai }}</span>
@@ -270,25 +276,28 @@ const exportCsv = () => {
                         </span>
                     </div>
                     <div class="text-xs text-emerald-600/80 mt-1">Terverifikasi bukti foto</div>
-                </div>
-
-                <button
-                    type="button"
-                    @click="filterByOverdueTab"
-                    :class="[
-                        'p-5 rounded-2xl border text-left shadow-sm transition',
-                        overdueOnly
-                            ? 'bg-red-600 text-white border-red-600 shadow-md'
-                            : 'bg-white text-red-700 border-red-200/90 hover:bg-red-50/40'
-                    ]"
-                >
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider opacity-90">
-                        <AlertTriangle class="w-3.5 h-3.5" />
-                        <span>Terlambat SLA</span>
                     </div>
-                    <div class="text-3xl font-extrabold mt-2 tabular-nums">{{ queueStats.terlambat }}</div>
-                    <div class="text-xs mt-1 opacity-80">Klik untuk filter prioritas</div>
-                </button>
+                </MotionCard>
+
+                <MotionCard :delay="0.18" class="rounded-2xl">
+                    <button
+                        type="button"
+                        @click="filterByOverdueTab"
+                        :class="[
+                            'w-full p-5 rounded-2xl border text-left shadow-sm transition',
+                            overdueOnly
+                                ? 'bg-red-600 text-white border-red-600 shadow-md'
+                                : 'bg-white text-red-700 border-red-200/90 hover:bg-red-50/40'
+                        ]"
+                    >
+                        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider opacity-90">
+                            <AlertTriangle class="w-3.5 h-3.5" />
+                            <span>Terlambat SLA</span>
+                        </div>
+                        <div class="text-3xl font-extrabold mt-2 tabular-nums">{{ queueStats.terlambat }}</div>
+                        <div class="text-xs mt-1 opacity-80">Klik untuk filter prioritas</div>
+                    </button>
+                </MotionCard>
             </div>
 
             <!-- Unified Filter & View Switcher Toolbar -->

@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import ReportMap from '@/Components/ReportMap.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import MotionCard from '@/Components/MotionCard.vue';
 import {
     PlusCircle,
     Filter,
@@ -172,54 +173,62 @@ const formatDate = (isoString) => {
 
                     <!-- Statistics Cards -->
                     <div class="lg:col-span-5 grid grid-cols-2 gap-4">
-                        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Laporan</span>
-                                <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
-                                    <FileText class="w-4 h-4" />
+                        <MotionCard :delay="0" class="rounded-2xl">
+                            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Laporan</span>
+                                    <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                                        <FileText class="w-4 h-4" />
+                                    </div>
                                 </div>
+                                <div class="text-3xl font-extrabold text-slate-900 mt-3 tabular-nums">{{ stats?.total || 0 }}</div>
+                                <div class="text-xs text-slate-400 mt-1">Tercatat di sistem</div>
                             </div>
-                            <div class="text-3xl font-extrabold text-slate-900 mt-3 tabular-nums">{{ stats?.total || 0 }}</div>
-                            <div class="text-xs text-slate-400 mt-1">Tercatat di sistem</div>
-                        </div>
+                        </MotionCard>
 
-                        <div class="bg-white p-5 rounded-2xl border border-red-200/80 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-red-700">Baru Melapor</span>
-                                <div class="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
-                                    <Clock class="w-4 h-4" />
+                        <MotionCard :delay="0.06" class="rounded-2xl">
+                            <div class="bg-white p-5 rounded-2xl border border-red-200/80 shadow-sm">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-red-700">Baru Melapor</span>
+                                    <div class="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
+                                        <Clock class="w-4 h-4" />
+                                    </div>
                                 </div>
+                                <div class="text-3xl font-extrabold text-red-700 mt-3 tabular-nums">{{ stats?.diterima || 0 }}</div>
+                                <div class="text-xs text-red-600/80 mt-1">Antrean verifikasi</div>
                             </div>
-                            <div class="text-3xl font-extrabold text-red-700 mt-3 tabular-nums">{{ stats?.diterima || 0 }}</div>
-                            <div class="text-xs text-red-600/80 mt-1">Antrean verifikasi</div>
-                        </div>
+                        </MotionCard>
 
-                        <div class="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Sedang Diproses</span>
-                                <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                    <Wrench class="w-4 h-4" />
+                        <MotionCard :delay="0.12" class="rounded-2xl">
+                            <div class="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Sedang Diproses</span>
+                                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                        <Wrench class="w-4 h-4" />
+                                    </div>
                                 </div>
+                                <div class="text-3xl font-extrabold text-blue-700 mt-3 tabular-nums">{{ stats?.proses || 0 }}</div>
+                                <div class="text-xs text-blue-600/80 mt-1">Penanganan lapangan</div>
                             </div>
-                            <div class="text-3xl font-extrabold text-blue-700 mt-3 tabular-nums">{{ stats?.proses || 0 }}</div>
-                            <div class="text-xs text-blue-600/80 mt-1">Penanganan lapangan</div>
-                        </div>
+                        </MotionCard>
 
-                        <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Selesai</span>
-                                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                                    <CheckCircle2 class="w-4 h-4" />
+                        <MotionCard :delay="0.18" class="rounded-2xl">
+                            <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Selesai</span>
+                                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                        <CheckCircle2 class="w-4 h-4" />
+                                    </div>
                                 </div>
+                                <div class="flex items-baseline gap-2 mt-3">
+                                    <span class="text-3xl font-extrabold text-emerald-700 tabular-nums">{{ stats?.selesai || 0 }}</span>
+                                    <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tabular-nums">
+                                        {{ stats?.completion_rate ?? 0 }}%
+                                    </span>
+                                </div>
+                                <div class="text-xs text-emerald-600/80 mt-1">Dengan bukti foto</div>
                             </div>
-                            <div class="flex items-baseline gap-2 mt-3">
-                                <span class="text-3xl font-extrabold text-emerald-700 tabular-nums">{{ stats?.selesai || 0 }}</span>
-                                <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tabular-nums">
-                                    {{ stats?.completion_rate ?? 0 }}%
-                                </span>
-                            </div>
-                            <div class="text-xs text-emerald-600/80 mt-1">Dengan bukti foto</div>
-                        </div>
+                        </MotionCard>
                     </div>
                 </div>
             </div>
@@ -379,9 +388,11 @@ const formatDate = (isoString) => {
                 </div>
 
                 <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    <article
-                        v-for="rep in latestReports"
+                    <MotionCard
+                        v-for="(rep, index) in latestReports"
                         :key="rep.id"
+                        :delay="Math.min(index * 0.06, 0.3)"
+                        as="article"
                         class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md hover:border-slate-300 transition overflow-hidden flex flex-col justify-between group"
                     >
                         <div>
@@ -459,7 +470,7 @@ const formatDate = (isoString) => {
                                 </Link>
                             </div>
                         </div>
-                    </article>
+                    </MotionCard>
                 </div>
             </div>
         </section>
