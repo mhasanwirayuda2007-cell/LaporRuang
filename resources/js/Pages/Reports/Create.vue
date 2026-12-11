@@ -3,6 +3,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import ReportMap from '@/Components/ReportMap.vue';
+import { getCategoryTheme } from '@/utils/categoryTheme';
 import {
     Camera,
     Trash2,
@@ -377,15 +378,21 @@ const submitReport = () => {
     <PublicLayout>
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div class="mb-6">
-                <Link :href="route('home')" class="text-xs font-semibold text-blue-600 hover:underline">
-                    &larr; Kembali ke Peta Sebaran
-                </Link>
-                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
-                    Form Pelaporan Masalah Lingkungan
-                </h1>
-                <p class="text-sm text-slate-600 mt-1">
-                    Khusus wilayah <strong class="text-slate-900">{{ region.full_name }}</strong>. Verifikasi lokasi GPS diperlukan untuk mengirim laporan.
-                </p>
+                <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-teal-500 p-6 sm:p-7 text-white shadow-xl shadow-blue-600/20">
+                    <div class="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-white/15 blur-2xl"></div>
+                    <div class="pointer-events-none absolute -bottom-12 left-10 w-44 h-44 rounded-full bg-cyan-300/20 blur-2xl"></div>
+                    <div class="relative">
+                        <Link :href="route('home')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold text-white backdrop-blur-sm transition">
+                            &larr; Kembali ke Peta Sebaran
+                        </Link>
+                        <h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-3">
+                            Form Pelaporan Masalah Lingkungan
+                        </h1>
+                        <p class="text-sm text-sky-100 mt-1.5 leading-relaxed">
+                            Khusus wilayah <strong class="text-white">{{ region.full_name }}</strong>. Verifikasi lokasi GPS diperlukan untuk mengirim laporan.
+                        </p>
+                    </div>
+                </div>
 
                 <!-- Verifikasi Lokasi Wilayah Desa Suak -->
                 <div class="mt-4 space-y-2.5">
@@ -516,16 +523,16 @@ const submitReport = () => {
                         v-for="(step, i) in completionSteps"
                         :key="step.label"
                         :class="[
-                            'px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition',
+                            'px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 transition shadow-xs',
                             step.done
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                : 'bg-white border-slate-200 text-slate-500'
+                                ? 'bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-300 text-emerald-800 shadow-emerald-500/10'
+                                : 'bg-white/90 border-sky-200/80 text-slate-600'
                         ]"
                     >
                         <span
                             :class="[
                                 'w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0',
-                                step.done ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'
+                                step.done ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs' : 'bg-sky-100 text-blue-700'
                             ]"
                         >
                             <Check v-if="step.done" class="w-3 h-3 stroke-[3]" />
@@ -538,13 +545,14 @@ const submitReport = () => {
 
             <form @submit.prevent="submitReport" class="space-y-6">
                 <!-- Bagian 1: Foto Bukti (Wajib 1 - 5 foto) -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-sky-200/80 shadow-md shadow-sky-900/5 space-y-4">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-cyan-500 to-sky-400"></div>
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">1</span>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white font-bold text-xs flex items-center justify-center shadow-sm shadow-blue-500/25">1</span>
                             <h2 class="text-base font-bold text-slate-900">Ambil Foto Bukti Langsung <span class="text-red-500">*</span></h2>
                         </div>
-                        <span class="text-xs font-semibold" :class="form.photos.length >= 1 ? 'text-emerald-600' : 'text-slate-400'">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-full" :class="form.photos.length >= 1 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'">
                             {{ form.photos.length }} / 5 Foto
                         </span>
                     </div>
@@ -631,13 +639,15 @@ const submitReport = () => {
                             type="button"
                             @click="startCamera"
                             :disabled="isStartingCamera"
-                            class="w-full flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 rounded-xl cursor-pointer transition disabled:opacity-60"
+                            class="w-full flex flex-col items-center justify-center p-7 border-2 border-dashed border-sky-300 bg-gradient-to-br from-sky-50/60 via-white to-cyan-50/50 hover:border-cyan-500 hover:from-sky-50 hover:to-cyan-50 rounded-2xl cursor-pointer transition disabled:opacity-60 group"
                         >
-                            <Camera class="w-8 h-8 text-blue-600 mb-2" />
-                            <span class="text-xs font-bold text-slate-700">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-500/25 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+                                <Camera class="w-7 h-7" />
+                            </div>
+                            <span class="text-sm font-bold text-slate-800">
                                 {{ isStartingCamera ? 'Mengaktifkan Kamera...' : 'Ketuk untuk Buka Kamera Langsung' }}
                             </span>
-                            <span class="text-[11px] text-slate-400 mt-0.5">
+                            <span class="text-[11px] text-slate-500 mt-1">
                                 Hanya foto langsung dari kamera yang diizinkan (maks. 5 foto)
                             </span>
                         </button>
@@ -662,9 +672,10 @@ const submitReport = () => {
                 </div>
 
                 <!-- Bagian 2: Kategori Masalah -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-                    <div class="flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">2</span>
+                <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-indigo-200/80 shadow-md shadow-indigo-900/5 space-y-4">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-500 text-white font-bold text-xs flex items-center justify-center shadow-sm shadow-indigo-500/25">2</span>
                         <h2 class="text-base font-bold text-slate-900">Pilih Kategori Masalah <span class="text-red-500">*</span></h2>
                     </div>
 
@@ -675,19 +686,26 @@ const submitReport = () => {
                             :key="cat.id"
                             @click="form.category_id = cat.id"
                             :class="[
-                                'p-3.5 rounded-xl border text-left transition flex flex-col justify-between h-24',
+                                'p-3.5 rounded-2xl border text-left transition flex flex-col justify-between h-28 group',
                                 form.category_id === cat.id 
-                                    ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-500/30 shadow-sm' 
-                                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                                    ? getCategoryTheme(cat.slug).cardSelected
+                                    : 'border-slate-200 hover:border-indigo-300 bg-white hover:shadow-sm'
                             ]"
                         >
                             <div class="flex items-center justify-between w-full">
-                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">SLA: {{ cat.sla_hours }}j</span>
-                                <div v-if="form.category_id === cat.id" class="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                                <div :class="['w-8 h-8 rounded-xl flex items-center justify-center transition', form.category_id === cat.id ? getCategoryTheme(cat.slug).iconBg : getCategoryTheme(cat.slug).softIconBg]">
+                                    <component :is="getCategoryTheme(cat.slug).icon" class="w-4 h-4" />
+                                </div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                    SLA {{ cat.sla_hours }}j
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span class="text-sm font-bold text-slate-800 leading-tight">{{ cat.name }}</span>
+                                <div v-if="form.category_id === cat.id" :class="['w-5 h-5 rounded-full flex items-center justify-center shrink-0', getCategoryTheme(cat.slug).iconBg]">
                                     <Check class="w-3 h-3 stroke-[3]" />
                                 </div>
                             </div>
-                            <span class="text-sm font-bold text-slate-800">{{ cat.name }}</span>
                         </button>
                     </div>
 
@@ -697,13 +715,14 @@ const submitReport = () => {
                 </div>
 
                 <!-- Bagian 3: Titik Lokasi Peta (Wajib) -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-teal-200/80 shadow-md shadow-teal-900/5 space-y-4">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-500"></div>
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">3</span>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white font-bold text-xs flex items-center justify-center shadow-sm shadow-teal-500/25">3</span>
                             <h2 class="text-base font-bold text-slate-900">Tentukan Lokasi Kejadian <span class="text-red-500">*</span></h2>
                         </div>
-                        <span class="text-xs font-mono text-slate-500">
+                        <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
                             {{ form.lat.toFixed(4) }}, {{ form.lng.toFixed(4) }}
                         </span>
                     </div>
@@ -766,15 +785,16 @@ const submitReport = () => {
                 </div>
 
                 <!-- Bagian 4: Keterangan Masalah (Wajib 20-1000 karakter) -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-amber-200/80 shadow-md shadow-amber-900/5 space-y-4">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500"></div>
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">4</span>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white font-bold text-xs flex items-center justify-center shadow-sm shadow-amber-500/25">4</span>
                             <h2 class="text-base font-bold text-slate-900">Keterangan Detail Masalah <span class="text-red-500">*</span></h2>
                         </div>
                         <span 
-                            class="text-xs font-semibold"
-                            :class="descriptionLength >= 20 && descriptionLength <= 1000 ? 'text-emerald-600' : 'text-slate-400'"
+                            class="text-xs font-bold px-2.5 py-1 rounded-full"
+                            :class="descriptionLength >= 20 && descriptionLength <= 1000 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'"
                         >
                             {{ descriptionLength }} / 1.000 Karakter (Min. 20)
                         </span>
@@ -799,7 +819,7 @@ const submitReport = () => {
                     <button 
                         type="submit" 
                         :disabled="form.processing || !isUserInsideRegion || !isPinInsideRegion || form.photos.length === 0 || descriptionLength < 20"
-                        class="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-extrabold text-base shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                        class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-teal-500 hover:from-blue-700 hover:via-indigo-700 hover:to-teal-600 disabled:from-slate-300 disabled:via-slate-300 disabled:to-slate-300 text-white font-extrabold text-base shadow-xl shadow-blue-600/25 disabled:shadow-none transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed active:scale-[0.99]"
                     >
                         <Send class="w-5 h-5" />
                         <span>

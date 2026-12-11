@@ -30,35 +30,35 @@ const config = computed(() => {
             return {
                 label: 'Baru Melapor',
                 icon: Clock,
-                bgClass: 'bg-red-50 text-red-700 border-red-200',
-                iconClass: 'text-red-600',
+                bgClass: 'bg-gradient-to-r from-rose-50 to-orange-50 text-rose-700 border-rose-200/90',
+                iconClass: 'text-rose-600',
             };
         case 'diverifikasi':
             return {
                 label: 'Diverifikasi',
                 icon: CheckCircle2,
-                bgClass: 'bg-blue-50 text-blue-700 border-blue-200',
-                iconClass: 'text-blue-600',
+                bgClass: 'bg-gradient-to-r from-indigo-50 to-violet-50 text-indigo-700 border-indigo-200/90',
+                iconClass: 'text-indigo-600',
             };
         case 'ditindaklanjuti':
             return {
                 label: 'Diproses',
                 icon: Wrench,
-                bgClass: 'bg-blue-50 text-blue-700 border-blue-200',
-                iconClass: 'text-blue-600',
+                bgClass: 'bg-gradient-to-r from-sky-50 to-cyan-50 text-cyan-800 border-cyan-200/90',
+                iconClass: 'text-cyan-600',
             };
         case 'selesai':
             return {
                 label: 'Selesai',
                 icon: CheckCheck,
-                bgClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                bgClass: 'bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-700 border-emerald-200/90',
                 iconClass: 'text-emerald-600',
             };
         case 'ditolak':
             return {
                 label: 'Ditolak',
                 icon: XCircle,
-                bgClass: 'bg-slate-100 text-slate-600 border-slate-300',
+                bgClass: 'bg-slate-100 text-slate-600 border-slate-300/90',
                 iconClass: 'text-slate-500',
             };
         default:
@@ -107,10 +107,10 @@ const sizeClasses = computed(() => {
 
         <span 
             v-if="isOverdue && status !== 'selesai' && status !== 'ditolak'"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200"
+            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-sm shadow-rose-500/25"
             title="Laporan melewati batas SLA penanganan"
         >
-            <AlertTriangle class="w-3 h-3 text-red-600" />
+            <AlertTriangle class="w-3 h-3 text-white" />
             <span>Lewat SLA</span>
         </span>
     </div>

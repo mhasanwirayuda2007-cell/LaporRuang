@@ -6,6 +6,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import ReportMap from '@/Components/ReportMap.vue';
 import Modal from '@/Components/Modal.vue';
 import MotionCard from '@/Components/MotionCard.vue';
+import { getCategoryTheme } from '@/utils/categoryTheme';
 import {
     AlertTriangle,
     Search,
@@ -16,6 +17,8 @@ import {
     Download,
     CheckCircle2,
     Trash2,
+    FileText,
+    Wrench,
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -221,7 +224,7 @@ const exportCsv = () => {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-bold text-emerald-700">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-xl text-xs font-bold text-white shadow-sm shadow-emerald-500/20">
                         <CheckCircle2 class="w-3.5 h-3.5" />
                         <span>Penyelesaian: {{ queueStats.completion_rate ?? 0 }}%</span>
                     </span>
@@ -230,13 +233,13 @@ const exportCsv = () => {
                         type="button"
                         @click="exportCsv"
                         :disabled="!mapReports.length"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-sky-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-blue-700 disabled:opacity-50 transition"
                     >
-                        <Download class="w-3.5 h-3.5" />
+                        <Download class="w-3.5 h-3.5 text-cyan-600" />
                         <span>Export CSV</span>
                     </button>
 
-                    <Link :href="route('home')" target="_blank" class="px-3 py-1.5 bg-slate-900 rounded-lg text-xs font-semibold text-white hover:bg-slate-800">
+                    <Link :href="route('home')" target="_blank" class="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 rounded-xl text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition">
                         Lihat Peta Publik &rarr;
                     </Link>
                 </div>
@@ -247,35 +250,53 @@ const exportCsv = () => {
             <!-- Executive KPI Row -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <MotionCard :delay="0" class="rounded-2xl">
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Laporan</div>
-                    <div class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums">{{ queueStats.total }}</div>
-                    <div class="text-xs text-slate-400 mt-1">Dalam wilayah tugas</div>
+                    <div class="relative overflow-hidden bg-gradient-to-br from-white via-indigo-50/45 to-blue-50/75 p-5 rounded-2xl border border-indigo-200/80 shadow-sm hover:shadow-md transition">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-blue-500"></div>
+                        <div class="flex items-center justify-between">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Total Laporan</div>
+                            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm shadow-indigo-500/25 flex items-center justify-center">
+                                <FileText class="w-4 h-4" />
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums">{{ queueStats.total }}</div>
+                        <div class="text-xs text-indigo-600/80 font-medium mt-1">Dalam wilayah tugas</div>
                     </div>
                 </MotionCard>
 
                 <MotionCard :delay="0.06" class="rounded-2xl">
-                    <div class="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Antrean Aktif</div>
-                    <div class="text-3xl font-extrabold text-blue-700 mt-2 tabular-nums">
-                        {{ (queueStats.diterima || 0) + (queueStats.diverifikasi || 0) + (queueStats.ditindaklanjuti || 0) }}
-                    </div>
-                    <div class="text-xs text-blue-600/80 mt-1">
-                        {{ queueStats.diterima }} baru &bull; {{ queueStats.ditindaklanjuti }} ditindak
-                    </div>
+                    <div class="relative overflow-hidden bg-gradient-to-br from-white via-sky-50/60 to-cyan-50/75 p-5 rounded-2xl border border-cyan-200/80 shadow-sm hover:shadow-md transition">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 to-cyan-500"></div>
+                        <div class="flex items-center justify-between">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-700">Antrean Aktif</div>
+                            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-sm shadow-sky-500/25 flex items-center justify-center">
+                                <Wrench class="w-4 h-4" />
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold text-cyan-700 mt-2 tabular-nums">
+                            {{ (queueStats.diterima || 0) + (queueStats.diverifikasi || 0) + (queueStats.ditindaklanjuti || 0) }}
+                        </div>
+                        <div class="text-xs text-cyan-700/80 font-medium mt-1">
+                            {{ queueStats.diterima }} baru &bull; {{ queueStats.ditindaklanjuti }} ditindak
+                        </div>
                     </div>
                 </MotionCard>
 
                 <MotionCard :delay="0.12" class="rounded-2xl">
-                    <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Selesai Ditangani</div>
-                    <div class="flex items-baseline gap-2 mt-2">
-                        <span class="text-3xl font-extrabold text-emerald-700 tabular-nums">{{ queueStats.selesai }}</span>
-                        <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tabular-nums">
-                            {{ queueStats.completion_rate ?? 0 }}%
-                        </span>
-                    </div>
-                    <div class="text-xs text-emerald-600/80 mt-1">Terverifikasi bukti foto</div>
+                    <div class="relative overflow-hidden bg-gradient-to-br from-white via-emerald-50/60 to-teal-50/75 p-5 rounded-2xl border border-emerald-200/80 shadow-sm hover:shadow-md transition">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></div>
+                        <div class="flex items-center justify-between">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Selesai Ditangani</div>
+                            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/25 flex items-center justify-center">
+                                <CheckCircle2 class="w-4 h-4" />
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2 mt-2">
+                            <span class="text-3xl font-extrabold text-emerald-700 tabular-nums">{{ queueStats.selesai }}</span>
+                            <span class="text-[11px] font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 px-2 py-0.5 rounded-full tabular-nums">
+                                {{ queueStats.completion_rate ?? 0 }}%
+                            </span>
+                        </div>
+                        <div class="text-xs text-emerald-700/80 font-medium mt-1">Terverifikasi bukti foto</div>
                     </div>
                 </MotionCard>
 
@@ -284,24 +305,30 @@ const exportCsv = () => {
                         type="button"
                         @click="filterByOverdueTab"
                         :class="[
-                            'w-full p-5 rounded-2xl border text-left shadow-sm transition',
+                            'relative overflow-hidden w-full p-5 rounded-2xl border text-left shadow-sm hover:shadow-md transition',
                             overdueOnly
-                                ? 'bg-red-600 text-white border-red-600 shadow-md'
-                                : 'bg-white text-red-700 border-red-200/90 hover:bg-red-50/40'
+                                ? 'bg-gradient-to-br from-rose-600 to-red-600 text-white border-transparent shadow-lg shadow-rose-500/25'
+                                : 'bg-gradient-to-br from-white via-rose-50/55 to-orange-50/65 text-rose-700 border-rose-200/90 hover:border-rose-300'
                         ]"
                     >
-                        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider opacity-90">
-                            <AlertTriangle class="w-3.5 h-3.5" />
-                            <span>Terlambat SLA</span>
+                        <div v-if="!overdueOnly" class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 to-orange-500"></div>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider opacity-90">
+                                <AlertTriangle class="w-3.5 h-3.5" />
+                                <span>Terlambat SLA</span>
+                            </div>
+                            <div :class="['w-8 h-8 rounded-xl flex items-center justify-center', overdueOnly ? 'bg-white/20 text-white' : 'bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-sm shadow-rose-500/25']">
+                                <AlertTriangle class="w-4 h-4" />
+                            </div>
                         </div>
                         <div class="text-3xl font-extrabold mt-2 tabular-nums">{{ queueStats.terlambat }}</div>
-                        <div class="text-xs mt-1 opacity-80">Klik untuk filter prioritas</div>
+                        <div class="text-xs mt-1 opacity-85 font-medium">Klik untuk filter prioritas</div>
                     </button>
                 </MotionCard>
             </div>
 
             <!-- Unified Filter & View Switcher Toolbar -->
-            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
+            <div class="bg-white/95 p-4 sm:p-5 rounded-2xl border border-sky-200/70 shadow-md shadow-sky-900/5 space-y-4">
                 <!-- Status Pill Tabs -->
                 <div class="flex flex-wrap items-center gap-2 pb-3.5 border-b border-slate-100">
                     <button
@@ -310,7 +337,7 @@ const exportCsv = () => {
                         :class="[
                             'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
                             !selectedStatus && !overdueOnly
-                                ? 'bg-slate-900 text-white border-slate-900'
+                                ? 'bg-gradient-to-r from-slate-800 to-indigo-900 text-white border-transparent shadow-sm'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                         ]"
                     >
@@ -322,8 +349,8 @@ const exportCsv = () => {
                         :class="[
                             'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
                             selectedStatus === 'diterima'
-                                ? 'bg-red-600 text-white border-red-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-red-300'
+                                ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white border-transparent shadow-sm shadow-rose-500/25'
+                                : 'bg-white text-rose-700 border-rose-200/80 hover:bg-rose-50/70'
                         ]"
                     >
                         Baru Melapor ({{ queueStats.diterima }})
@@ -334,8 +361,8 @@ const exportCsv = () => {
                         :class="[
                             'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
                             selectedStatus === 'diverifikasi'
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-transparent shadow-sm shadow-indigo-500/25'
+                                : 'bg-white text-indigo-700 border-indigo-200/80 hover:bg-indigo-50/70'
                         ]"
                     >
                         Diverifikasi ({{ queueStats.diverifikasi }})
@@ -346,8 +373,8 @@ const exportCsv = () => {
                         :class="[
                             'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
                             selectedStatus === 'ditindaklanjuti'
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                                ? 'bg-gradient-to-r from-sky-500 to-cyan-600 text-white border-transparent shadow-sm shadow-cyan-500/25'
+                                : 'bg-white text-cyan-800 border-cyan-200/80 hover:bg-cyan-50/70'
                         ]"
                     >
                         Ditindaklanjuti ({{ queueStats.ditindaklanjuti }})
@@ -358,8 +385,8 @@ const exportCsv = () => {
                         :class="[
                             'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
                             selectedStatus === 'selesai'
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white border-transparent shadow-sm shadow-emerald-500/25'
+                                : 'bg-white text-emerald-700 border-emerald-200/80 hover:bg-emerald-50/70'
                         ]"
                     >
                         Selesai ({{ queueStats.selesai }})
@@ -370,8 +397,8 @@ const exportCsv = () => {
                         :class="[
                             'px-3.5 py-1.5 rounded-full text-xs font-bold border transition tabular-nums',
                             selectedStatus === 'ditolak'
-                                ? 'bg-slate-600 text-white border-slate-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                                ? 'bg-slate-600 text-white border-slate-600 shadow-sm'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                         ]"
                     >
                         Ditolak ({{ queueStats.ditolak }})
@@ -439,7 +466,7 @@ const exportCsv = () => {
 
                         <button
                             @click="applyFilters"
-                            class="px-4 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition"
+                            class="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl text-xs font-bold hover:from-indigo-700 hover:to-blue-700 shadow-sm shadow-indigo-500/20 transition"
                         >
                             Terapkan
                         </button>
@@ -463,10 +490,10 @@ const exportCsv = () => {
             </div>
 
             <!-- Table Antrean Laporan -->
-            <div v-else class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div v-else class="bg-white rounded-2xl border border-sky-200/80 shadow-md shadow-sky-900/5 overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+                        <thead class="bg-gradient-to-r from-sky-50/90 via-indigo-50/60 to-teal-50/70 border-b border-sky-200/70 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
                             <tr>
                                 <th class="px-5 py-3.5">Nomor & Waktu</th>
                                 <th class="px-4 py-3.5">Kategori & Masalah</th>
@@ -484,19 +511,20 @@ const exportCsv = () => {
                             <tr 
                                 v-for="rep in reports.data" 
                                 :key="rep.id"
-                                class="hover:bg-slate-50/80 transition"
+                                class="hover:bg-sky-50/40 transition"
                             >
                                 <td class="px-5 py-4 whitespace-nowrap">
-                                    <div class="font-mono font-bold text-slate-900">{{ rep.report_no }}</div>
+                                    <div class="font-mono font-bold text-indigo-800">{{ rep.report_no }}</div>
                                     <div class="text-[11px] text-slate-500 mt-0.5">{{ formatDate(rep.reported_at) }}</div>
                                 </td>
 
                                 <td class="px-4 py-4 max-w-xs">
                                     <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-                                            {{ rep.category?.name }}
+                                        <span :class="['inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border', getCategoryTheme(rep.category?.slug).badge]">
+                                            <component :is="getCategoryTheme(rep.category?.slug).icon" class="w-3 h-3 shrink-0" />
+                                            <span>{{ rep.category?.name }}</span>
                                         </span>
-                                        <span v-if="rep.duplicates_count > 0" class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                        <span v-if="rep.duplicates_count > 0" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                                             {{ rep.duplicates_count }} Duplikat
                                         </span>
                                     </div>
@@ -506,7 +534,7 @@ const exportCsv = () => {
 
                                 <td class="px-4 py-4 whitespace-nowrap text-slate-700">
                                     <div class="flex items-center gap-1">
-                                        <MapPin class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                        <MapPin class="w-3.5 h-3.5 text-cyan-600 shrink-0" />
                                         <span>{{ rep.wilayah?.nama || rep.address || '-' }}</span>
                                     </div>
                                 </td>
@@ -519,7 +547,7 @@ const exportCsv = () => {
                                     <Link 
                                         :href="route('reports.show', rep.report_no)" 
                                         target="_blank"
-                                        class="p-2 text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 inline-flex items-center"
+                                        class="p-2 text-slate-500 hover:text-cyan-700 rounded-lg hover:bg-sky-50 inline-flex items-center transition"
                                         title="Lihat Halaman Publik"
                                     >
                                         <Eye class="w-4 h-4" />
@@ -527,14 +555,14 @@ const exportCsv = () => {
 
                                     <Link
                                         :href="route('officer.reports.show', rep.id)"
-                                        class="px-3 py-1.5 bg-slate-100 text-slate-800 rounded-lg font-bold text-xs hover:bg-slate-200 transition inline-flex items-center"
+                                        class="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded-lg font-bold text-xs hover:bg-indigo-100 transition inline-flex items-center"
                                     >
                                         Detail
                                     </Link>
 
                                     <button 
                                         @click="openStatusModal(rep)"
-                                        class="px-3 py-1.5 bg-blue-600 text-white rounded-lg font-bold text-xs hover:bg-blue-700 transition"
+                                        class="px-3 py-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg font-bold text-xs hover:from-blue-700 hover:to-cyan-700 shadow-xs transition"
                                     >
                                         Proses Status
                                     </button>

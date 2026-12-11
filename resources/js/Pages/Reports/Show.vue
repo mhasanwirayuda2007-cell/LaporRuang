@@ -4,10 +4,10 @@ import { Head, Link } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ReportMap from '@/Components/ReportMap.vue';
+import { getCategoryTheme } from '@/utils/categoryTheme';
 import { 
     Clock, 
     MapPin, 
-    Tag, 
     Share2, 
     Copy, 
     Check, 
@@ -58,6 +58,40 @@ const copyTrackingLink = () => {
     }, 2500);
 };
 
+const statusAccentBar = (status) => {
+    switch (status) {
+        case 'diterima':
+            return 'from-rose-500 via-orange-500 to-amber-500';
+        case 'diverifikasi':
+            return 'from-indigo-500 via-violet-500 to-purple-500';
+        case 'ditindaklanjuti':
+            return 'from-blue-600 via-cyan-500 to-teal-400';
+        case 'selesai':
+            return 'from-emerald-500 via-teal-500 to-cyan-500';
+        case 'ditolak':
+            return 'from-slate-400 to-slate-500';
+        default:
+            return 'from-blue-600 via-cyan-500 to-teal-500';
+    }
+};
+
+const timelineDotColor = (status) => {
+    switch (status) {
+        case 'diterima':
+            return { ring: 'border-rose-500', dot: 'bg-rose-500' };
+        case 'diverifikasi':
+            return { ring: 'border-indigo-500', dot: 'bg-indigo-500' };
+        case 'ditindaklanjuti':
+            return { ring: 'border-cyan-500', dot: 'bg-cyan-500' };
+        case 'selesai':
+            return { ring: 'border-emerald-500', dot: 'bg-emerald-500' };
+        case 'ditolak':
+            return { ring: 'border-slate-400', dot: 'bg-slate-400' };
+        default:
+            return { ring: 'border-blue-600', dot: 'bg-blue-600' };
+    }
+};
+
 const formatDate = (isoString) => {
     if (!isoString) return '-';
     const date = new Date(isoString);
@@ -100,7 +134,7 @@ const formatDate = (isoString) => {
                         :href="shareWhatsappUrl"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 font-semibold hover:bg-emerald-100 shadow-sm transition"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-lg font-bold hover:from-emerald-600 hover:to-teal-700 shadow-sm shadow-emerald-500/20 transition"
                     >
                         <Share2 class="w-3.5 h-3.5" />
                         <span>Bagikan</span>
@@ -109,27 +143,28 @@ const formatDate = (isoString) => {
                     <button
                         type="button"
                         @click="printReport"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 shadow-sm transition"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-slate-800 to-indigo-900 text-white rounded-lg font-bold hover:from-slate-900 hover:to-indigo-950 shadow-sm transition"
                     >
-                        <Printer class="w-3.5 h-3.5" />
+                        <Printer class="w-3.5 h-3.5 text-cyan-300" />
                         <span>Cetak Bukti</span>
                     </button>
                 </div>
             </div>
 
             <!-- Header Card -->
-            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+            <div class="relative overflow-hidden bg-white rounded-3xl p-6 sm:p-8 border border-sky-200/80 shadow-md shadow-sky-900/5 space-y-5">
+                <div :class="['absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r', statusAccentBar(report.status)]"></div>
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
                                 Nomor Laporan
                             </span>
-                            <span class="text-base font-mono font-black text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded">
+                            <span class="text-base font-mono font-black text-indigo-800 bg-gradient-to-r from-indigo-50 to-sky-50 border border-indigo-200/80 px-3 py-0.5 rounded-lg">
                                 {{ report.report_no }}
                             </span>
                         </div>
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-2">
+                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-2.5">
                             {{ report.title || report.category?.name }}
                         </h1>
                     </div>
@@ -140,11 +175,13 @@ const formatDate = (isoString) => {
                 </div>
 
                 <!-- Info Badges -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-600 pt-1">
-                    <div class="flex items-center gap-2">
-                        <Tag class="w-4 h-4 text-blue-600 shrink-0" />
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600 pt-1">
+                    <div class="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-br from-slate-50 to-white border border-slate-200/80">
+                        <div :class="['w-9 h-9 rounded-xl flex items-center justify-center shrink-0', getCategoryTheme(report.category?.slug).iconBg]">
+                            <component :is="getCategoryTheme(report.category?.slug).icon" class="w-4 h-4" />
+                        </div>
                         <div>
-                            <span class="text-slate-400 block text-[10px] uppercase font-bold">Kategori & Target SLA</span>
+                            <span class="text-slate-400 block text-[10px] uppercase font-bold">Kategori &amp; Target SLA</span>
                             <span class="font-bold text-slate-800">
                                 {{ report.category?.name }}
                                 <span v-if="report.category?.sla_hours" class="text-slate-500 font-medium">({{ report.category.sla_hours }} jam)</span>
@@ -152,19 +189,23 @@ const formatDate = (isoString) => {
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <Clock class="w-4 h-4 text-blue-600 shrink-0" />
+                    <div class="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-br from-sky-50/70 to-white border border-sky-200/70">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-sm shadow-sky-500/20 flex items-center justify-center shrink-0">
+                            <Clock class="w-4 h-4" />
+                        </div>
                         <div>
-                            <span class="text-slate-400 block text-[10px] uppercase font-bold">Waktu Dilaporkan</span>
-                            <span class="font-semibold text-slate-800">{{ formatDate(report.reported_at) }}</span>
+                            <span class="text-sky-700/70 block text-[10px] uppercase font-bold">Waktu Dilaporkan</span>
+                            <span class="font-bold text-slate-800">{{ formatDate(report.reported_at) }}</span>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <MapPin class="w-4 h-4 text-blue-600 shrink-0" />
+                    <div class="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-br from-emerald-50/70 to-white border border-emerald-200/70">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/20 flex items-center justify-center shrink-0">
+                            <MapPin class="w-4 h-4" />
+                        </div>
                         <div class="truncate">
-                            <span class="text-slate-400 block text-[10px] uppercase font-bold">Wilayah</span>
-                            <span class="font-semibold text-slate-800 truncate">{{ report.wilayah?.nama || report.address || 'Titik Koordinat Peta' }}</span>
+                            <span class="text-emerald-700/70 block text-[10px] uppercase font-bold">Wilayah</span>
+                            <span class="font-bold text-slate-800 truncate">{{ report.wilayah?.nama || report.address || 'Titik Koordinat Peta' }}</span>
                         </div>
                     </div>
                 </div>
@@ -182,7 +223,7 @@ const formatDate = (isoString) => {
                                     :class="[
                                         'w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 transition-all',
                                         idx <= currentStageIndex
-                                            ? (report.status === 'selesai' ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white')
+                                            ? (report.status === 'selesai' ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/30' : 'bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-sm shadow-blue-500/30')
                                             : 'bg-slate-100 text-slate-400 border border-slate-200'
                                     ]"
                                 >
@@ -191,9 +232,9 @@ const formatDate = (isoString) => {
                                 </div>
                                 <div
                                     :class="[
-                                        'h-1.5 flex-1 rounded-full transition-all',
+                                        'h-2 flex-1 rounded-full transition-all',
                                         idx <= currentStageIndex
-                                            ? (report.status === 'selesai' ? 'bg-emerald-500' : 'bg-blue-600')
+                                            ? (report.status === 'selesai' ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-gradient-to-r from-blue-600 to-cyan-400')
                                             : 'bg-slate-200'
                                     ]"
                                 ></div>
@@ -304,23 +345,23 @@ const formatDate = (isoString) => {
             </div>
 
             <!-- Timeline Perjalanan Laporan (AC-02.2) -->
-            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-sky-200/80 shadow-md shadow-sky-900/5 space-y-6">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                     <h2 class="text-lg font-black text-slate-900">
-                        Riwayat Penanganan & Status Laporan
+                        Riwayat Penanganan &amp; Status Laporan
                     </h2>
-                    <span class="text-xs font-semibold text-slate-400">Rekam Jejak Permanen</span>
+                    <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80">Rekam Jejak Permanen</span>
                 </div>
 
-                <div class="relative pl-6 sm:pl-8 border-l-2 border-slate-200 space-y-8 ml-3">
+                <div class="relative pl-6 sm:pl-8 border-l-2 border-sky-200 space-y-8 ml-3">
                     <div 
                         v-for="(log, idx) in report.status_logs" 
                         :key="log.id || idx" 
                         class="relative group"
                     >
                         <!-- Bullet Icon -->
-                        <div class="absolute -left-[31px] sm:-left-[39px] top-0.5 w-6 h-6 rounded-full bg-white border-2 border-blue-600 flex items-center justify-center">
-                            <div class="w-2 h-2 rounded-full bg-blue-600"></div>
+                        <div :class="['absolute -left-[31px] sm:-left-[39px] top-0.5 w-6 h-6 rounded-full bg-white border-2 flex items-center justify-center shadow-xs', timelineDotColor(log.to_status).ring]">
+                            <div :class="['w-2.5 h-2.5 rounded-full', timelineDotColor(log.to_status).dot]"></div>
                         </div>
 
                         <!-- Content -->

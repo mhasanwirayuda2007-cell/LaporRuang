@@ -14,8 +14,9 @@ const showingNavigationDropdown = ref(false);
 
 <template>
     <div>
-        <div class="min-h-screen bg-slate-50 font-sans">
-            <nav class="border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-30">
+        <div class="min-h-screen bg-gradient-to-br from-sky-50/75 via-slate-50 to-indigo-50/50 font-sans">
+            <nav class="border-b border-sky-100/90 bg-white/90 backdrop-blur-xl shadow-sm shadow-sky-900/5 sticky top-0 z-30">
+                <div class="h-1 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-teal-400"></div>
                 <!-- Primary Navigation Menu -->
                 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div class="flex h-16 justify-between items-center">
@@ -52,11 +53,11 @@ const showingNavigationDropdown = ref(false);
 
                         <div class="hidden sm:flex sm:items-center sm:gap-2">
                             <!-- Wilayah Scope Badge -->
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200/80">
                                 {{ $page.props.auth.user.wilayah?.nama || 'Semua Wilayah' }}
                             </span>
                             <!-- User Role Badge -->
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-100 text-blue-800">
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-500/20">
                                 {{ $page.props.auth.user.role || 'Petugas' }}
                             </span>
 
@@ -165,14 +166,14 @@ const showingNavigationDropdown = ref(false);
             </nav>
 
             <!-- Flash Alert Messages -->
-            <div v-if="$page.props.flash?.success" class="bg-emerald-50 border-b border-emerald-200 px-4 py-3">
+            <div v-if="$page.props.flash?.success" class="bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-emerald-200 px-4 py-3">
                 <div class="max-w-7xl mx-auto flex items-center gap-2 text-emerald-800 text-xs font-semibold">
                     <CheckCircle class="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>{{ $page.props.flash.success }}</span>
                 </div>
             </div>
 
-            <div v-if="$page.props.flash?.error" class="bg-rose-50 border-b border-rose-200 px-4 py-3">
+            <div v-if="$page.props.flash?.error" class="bg-gradient-to-r from-rose-50 to-red-50 border-b border-rose-200 px-4 py-3">
                 <div class="max-w-7xl mx-auto flex items-center gap-2 text-rose-800 text-xs font-semibold">
                     <AlertCircle class="w-4 h-4 text-rose-600 shrink-0" />
                     <span>{{ $page.props.flash.error }}</span>
@@ -180,7 +181,7 @@ const showingNavigationDropdown = ref(false);
             </div>
 
             <!-- Page Heading -->
-            <header class="bg-white shadow-sm border-b border-slate-200" v-if="$slots.header">
+            <header class="bg-gradient-to-r from-white via-sky-50/50 to-teal-50/40 shadow-sm border-b border-sky-100" v-if="$slots.header">
                 <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
                     <slot name="header" />
                 </div>

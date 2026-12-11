@@ -40,11 +40,11 @@ const fillDemoAccount = (email) => {
         <Head title="Masuk Portal Petugas - LaporRuang" />
 
         <div class="mb-7">
-            <div class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700 ring-1 ring-inset ring-blue-100">
-                <Sparkles class="h-3.5 w-3.5" />
-                Portal Petugas & Admin
+            <div class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-50 to-cyan-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
+                <Sparkles class="h-3.5 w-3.5 text-cyan-600" />
+                Portal Petugas &amp; Admin
             </div>
-            <h1 class="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-[2rem]">Selamat datang kembali</h1>
+            <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-700 bg-clip-text text-transparent sm:text-[2rem]">Selamat datang kembali</h1>
             <p class="mt-2 text-sm leading-6 text-slate-500">Masuk untuk mengelola verifikasi dan tindak lanjut laporan warga.</p>
         </div>
 
@@ -128,22 +128,22 @@ const fillDemoAccount = (email) => {
                     Untuk presentasi
                 </div>
             </div>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <button
                     type="button"
                     @click="fillDemoAccount('admin@laporruang.id')"
-                    class="group rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50/60 hover:shadow-md hover:shadow-blue-900/5 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    class="group rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 to-white px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:from-indigo-100/70 hover:shadow-md hover:shadow-indigo-900/5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 >
-                    <div class="text-xs font-bold text-slate-800">Super Admin</div>
-                    <div class="mt-0.5 truncate text-[10px] text-slate-500">admin@laporruang.id</div>
+                    <div class="text-xs font-bold text-indigo-900">Super Admin</div>
+                    <div class="mt-0.5 truncate text-[10px] text-indigo-600/80">admin@laporruang.id</div>
                 </button>
                 <button
                     type="button"
                     @click="fillDemoAccount('petugas@laporruang.id')"
-                    class="group rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50/60 hover:shadow-md hover:shadow-blue-900/5 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    class="group rounded-xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/70 to-white px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:from-cyan-100/70 hover:shadow-md hover:shadow-cyan-900/5 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
                 >
-                    <div class="text-xs font-bold text-slate-800">Petugas Desa Suak</div>
-                    <div class="mt-0.5 truncate text-[10px] text-slate-500">petugas@laporruang.id</div>
+                    <div class="text-xs font-bold text-cyan-900">Petugas Desa Suak</div>
+                    <div class="mt-0.5 truncate text-[10px] text-cyan-700/80">petugas@laporruang.id</div>
                 </button>
             </div>
         </div>

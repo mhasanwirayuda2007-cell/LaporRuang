@@ -58,9 +58,9 @@ const geoError = ref('');
 const activeZoom = ref(props.zoom);
 
 const STATUS_META = {
-    diterima: { color: '#dc2626', label: 'Baru Melapor' },
-    diverifikasi: { color: '#2563eb', label: 'Sedang Diproses' },
-    ditindaklanjuti: { color: '#2563eb', label: 'Sedang Diproses' },
+    diterima: { color: '#e11d48', label: 'Baru Melapor' },
+    diverifikasi: { color: '#4f46e5', label: 'Diverifikasi' },
+    ditindaklanjuti: { color: '#0284c7', label: 'Sedang Diproses' },
     selesai: { color: '#059669', label: 'Sudah Selesai' },
     ditolak: { color: '#64748b', label: 'Ditolak' },
 };
@@ -254,21 +254,21 @@ const renderReportsMarkers = (shouldFitBounds = true) => {
             : '';
 
         const categoryBadge = safeCategory
-            ? `<span style="font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #f1f5f9; color: #334155;">${safeCategory}</span>`
+            ? `<span style="font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: #e0f2fe; color: #0369a1;">${safeCategory}</span>`
             : '';
 
         const popupContent = `
-            <div style="width: 230px; font-family: inherit;">
+            <div style="width: 235px; font-family: inherit;">
                 ${photoSection}
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
                     <span style="font-size: 10px; font-weight: 700; color: #64748b; font-family: monospace;">${safeReportNo}</span>
                     ${categoryBadge}
                 </div>
-                <div style="font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 4px; line-height: 1.3;">${safeTitle}</div>
+                <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 4px; line-height: 1.35;">${safeTitle}</div>
                 <div style="font-size: 11px; color: #475569; margin-bottom: 10px;">${safeAddress}</div>
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #f1f5f9;">
-                    <span style="font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 9999px; background: ${meta.color}1a; color: ${meta.color};">${safeStatusLabel}</span>
-                    <a href="/laporan/${encodeURIComponent(report.report_no)}" style="font-size: 12px; color: #2563eb; font-weight: 700; text-decoration: none;">Lacak Detail &rarr;</a>
+                    <span style="font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 9999px; background: ${meta.color}1a; color: ${meta.color};">${safeStatusLabel}</span>
+                    <a href="/laporan/${encodeURIComponent(report.report_no)}" style="font-size: 11px; background: linear-gradient(to right, #2563eb, #0891b2); color: #ffffff; padding: 4px 10px; border-radius: 8px; font-weight: 700; text-decoration: none;">Lacak &rarr;</a>
                 </div>
             </div>
         `;
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+    <div class="relative rounded-2xl overflow-hidden border-2 border-sky-200/80 shadow-lg shadow-sky-900/5 bg-sky-50">
         <div ref="mapContainer" :style="{ height: height, width: '100%' }"></div>
 
         <!-- Kontrol Mengambang Peta (GPS & Reset Tampilan) -->
@@ -444,10 +444,10 @@ onBeforeUnmount(() => {
                 v-if="!selectable && (reports.length > 0 || geofence)"
                 type="button"
                 @click="resetMapBounds"
-                class="inline-flex items-center gap-1.5 px-3 py-2 bg-white/95 backdrop-blur-sm text-slate-700 text-xs font-semibold rounded-xl shadow-md border border-slate-200 hover:bg-white transition"
+                class="inline-flex items-center gap-1.5 px-3 py-2 bg-white/95 backdrop-blur-md text-slate-700 text-xs font-bold rounded-xl shadow-md border border-sky-200/80 hover:bg-sky-50 hover:text-blue-700 transition"
                 title="Tampilkan seluruh titik laporan"
             >
-                <Maximize2 class="w-3.5 h-3.5 text-slate-600" />
+                <Maximize2 class="w-3.5 h-3.5 text-cyan-600" />
                 <span class="hidden sm:inline">Semua Titik</span>
             </button>
 
@@ -455,16 +455,16 @@ onBeforeUnmount(() => {
                 type="button"
                 @click="getCurrentLocation(false)"
                 :disabled="isLocating"
-                class="inline-flex items-center gap-1.5 px-3 py-2 bg-white/95 backdrop-blur-sm text-slate-700 text-xs font-semibold rounded-xl shadow-md border border-slate-200 hover:bg-white transition"
+                class="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/25 transition"
             >
-                <Crosshair :class="['w-4 h-4 text-blue-600', isLocating ? 'animate-spin' : '']" />
+                <Crosshair :class="['w-4 h-4 text-white', isLocating ? 'animate-spin' : '']" />
                 <span>{{ isLocating ? 'Mendeteksi...' : (selectable ? 'Gunakan GPS Saya' : 'Lokasi Saya') }}</span>
             </button>
         </div>
 
         <!-- Badge Informasi Jumlah Titik / Leaflet Active -->
-        <div v-if="!selectable" class="hidden sm:flex items-center gap-2 absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-xl text-xs text-slate-600 shadow-sm border border-slate-200">
-            <Layers class="w-3.5 h-3.5 text-blue-600" />
+        <div v-if="!selectable" class="hidden sm:flex items-center gap-2 absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl text-xs text-slate-600 shadow-md border border-sky-200/80">
+            <Layers class="w-3.5 h-3.5 text-cyan-600" />
             <span><strong class="text-slate-900">{{ reports.length }}</strong> titik laporan &bull; Zoom {{ activeZoom }}x</span>
         </div>
 
@@ -473,8 +473,8 @@ onBeforeUnmount(() => {
             <button type="button" @click="geoError = ''" class="font-bold text-rose-600 hover:text-rose-800">&times;</button>
         </div>
 
-        <div v-if="selectable" class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-xl text-xs text-slate-600 shadow-sm border border-slate-200">
-            <span class="font-semibold text-slate-800">Petunjuk:</span> Klik peta atau geser pin biru untuk menentukan titik tepat.
+        <div v-if="selectable" class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl text-xs text-slate-600 shadow-md border border-sky-200/80">
+            <span class="font-bold text-blue-700">Petunjuk:</span> Klik peta atau geser pin biru untuk menentukan titik tepat.
         </div>
     </div>
 </template>

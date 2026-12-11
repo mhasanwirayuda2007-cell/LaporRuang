@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ReportMap from '@/Components/ReportMap.vue';
 import Modal from '@/Components/Modal.vue';
+import { getCategoryTheme } from '@/utils/categoryTheme';
 import {
     ArrowLeft,
     Camera,
@@ -13,7 +14,6 @@ import {
     Copy,
     ExternalLink,
     MapPin,
-    Tag,
     Trash2,
     User,
 } from 'lucide-vue-next';
@@ -157,32 +157,39 @@ const formatDate = (isoString) => {
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <!-- Kolom Kiri: Detail Laporan & Peta -->
                 <div class="lg:col-span-7 space-y-6">
-                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-                        <h1 class="text-lg sm:text-xl font-black text-slate-900">
+                    <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-sky-200/80 shadow-md shadow-sky-900/5 space-y-4">
+                        <div :class="['absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r', getCategoryTheme(report.category?.slug).topBar]"></div>
+                        <h1 class="text-lg sm:text-xl font-black text-slate-900 pt-1">
                             {{ report.title || report.category?.name }}
                         </h1>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-600 border-y border-slate-100 py-3">
-                            <div class="flex items-center gap-2">
-                                <Tag class="w-4 h-4 text-blue-600 shrink-0" />
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600 border-y border-slate-100 py-3">
+                            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/80">
+                                <div :class="['w-8 h-8 rounded-lg flex items-center justify-center shrink-0', getCategoryTheme(report.category?.slug).iconBg]">
+                                    <component :is="getCategoryTheme(report.category?.slug).icon" class="w-4 h-4" />
+                                </div>
                                 <div>
-                                    <span class="text-slate-400 block text-[10px] uppercase font-bold">Kategori & SLA</span>
+                                    <span class="text-slate-400 block text-[10px] uppercase font-bold">Kategori &amp; SLA</span>
                                     <span class="font-bold text-slate-800">
                                         {{ report.category?.name }} ({{ report.category?.sla_hours || 24 }}j)
                                     </span>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <Clock class="w-4 h-4 text-blue-600 shrink-0" />
+                            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50/60">
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-cyan-600 text-white flex items-center justify-center shrink-0">
+                                    <Clock class="w-4 h-4" />
+                                </div>
                                 <div>
-                                    <span class="text-slate-400 block text-[10px] uppercase font-bold">Dilaporkan</span>
+                                    <span class="text-sky-700/70 block text-[10px] uppercase font-bold">Dilaporkan</span>
                                     <span class="font-semibold text-slate-800">{{ formatDate(report.reported_at) }}</span>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <MapPin class="w-4 h-4 text-blue-600 shrink-0" />
+                            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50/60">
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0">
+                                    <MapPin class="w-4 h-4" />
+                                </div>
                                 <div class="truncate">
-                                    <span class="text-slate-400 block text-[10px] uppercase font-bold">Wilayah</span>
+                                    <span class="text-emerald-700/70 block text-[10px] uppercase font-bold">Wilayah</span>
                                     <span class="font-semibold text-slate-800 truncate">{{ report.wilayah?.nama || '-' }}</span>
                                 </div>
                             </div>
@@ -250,7 +257,8 @@ const formatDate = (isoString) => {
                 <!-- Kolom Kanan: Aksi Petugas & Riwayat -->
                 <div class="lg:col-span-5 space-y-6">
                     <!-- Form Perbarui Status -->
-                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                    <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-blue-200/80 shadow-md shadow-blue-900/5 space-y-4">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-400"></div>
                         <h3 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">
                             Perbarui Status Laporan
                         </h3>
@@ -310,7 +318,7 @@ const formatDate = (isoString) => {
                             <button
                                 type="submit"
                                 :disabled="statusForm.processing"
-                                class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-sm transition"
+                                class="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20 transition"
                             >
                                 {{ statusForm.processing ? 'Menyimpan...' : 'Simpan Pembaruan Status' }}
                             </button>
@@ -318,7 +326,8 @@ const formatDate = (isoString) => {
                     </div>
 
                     <!-- Form Tandai Duplikat -->
-                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                    <div class="relative overflow-hidden bg-white rounded-2xl p-6 border border-amber-200/80 shadow-md shadow-amber-900/5 space-y-4">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500"></div>
                         <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
                             <Copy class="w-4 h-4 text-amber-600" />
                             <h3 class="text-base font-bold text-slate-900">Tandai sebagai Duplikat</h3>
@@ -358,7 +367,7 @@ const formatDate = (isoString) => {
                             <button
                                 type="submit"
                                 :disabled="duplicateForm.processing"
-                                class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-sm transition"
+                                class="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md shadow-amber-500/20 transition"
                             >
                                 {{ duplicateForm.processing ? 'Memproses...' : 'Tandai Duplikat & Tutup Laporan' }}
                             </button>
