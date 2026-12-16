@@ -16,7 +16,7 @@ import {
 const page = usePage();
 const searchNo = ref('');
 const mobileMenuOpen = ref(false);
-const isOfficer = (user) => ['petugas', 'admin_wilayah', 'super_admin'].includes(user?.role);
+const isOfficer = (user) => user?.role === 'petugas';
 
 const handleSearch = () => {
     if (!searchNo.value.trim()) return;

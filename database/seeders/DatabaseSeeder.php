@@ -72,16 +72,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // 3. Seed Users
-        User::firstOrCreate(
-            ['email' => 'admin@laporruang.id'],
-            [
-                'name' => 'Andi (Super Admin)',
-                'phone' => '081234567890',
-                'role' => User::ROLE_SUPER_ADMIN,
-                'password' => Hash::make('password'),
-            ]
-        );
-
         $petugas = User::firstOrCreate(
             ['email' => 'petugas@laporruang.id'],
             [

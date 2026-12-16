@@ -1,23 +1,19 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import { Link } from '@inertiajs/vue3';
-import { Motion, MotionConfig } from 'motion-v';
 </script>
 
 <template>
-    <MotionConfig reduced-motion="user">
-        <main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-sky-100/80 via-indigo-50/60 to-teal-100/70 px-4 py-8 sm:px-6">
-            <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-cyan-300/35 blur-3xl"></div>
-                <div class="absolute -bottom-40 -right-24 h-[30rem] w-[30rem] rounded-full bg-indigo-300/30 blur-3xl"></div>
-                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-teal-200/25 blur-3xl"></div>
-            </div>
+    <main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-sky-100/80 via-indigo-50/60 to-teal-100/70 px-4 py-8 sm:px-6">
+        <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-cyan-300/35 blur-3xl"></div>
+            <div class="absolute -bottom-40 -right-24 h-[30rem] w-[30rem] rounded-full bg-indigo-300/30 blur-3xl"></div>
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-teal-200/25 blur-3xl"></div>
+        </div>
 
-            <Motion
-                :initial="{ opacity: 0, y: 20, scale: 0.985 }"
-                :animate="{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } }"
-                class="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-white/80 bg-white/95 backdrop-blur-xl shadow-2xl shadow-indigo-900/10 lg:min-h-[620px] lg:grid-cols-[0.92fr_1.08fr]"
-            >
+        <div
+            class="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-white/80 bg-white/95 backdrop-blur-xl shadow-2xl shadow-indigo-900/10 lg:min-h-[620px] lg:grid-cols-[0.92fr_1.08fr]"
+        >
                 <section class="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-950 via-blue-900 to-teal-800 p-10 text-white lg:flex xl:p-12">
                     <div class="pointer-events-none absolute inset-0 opacity-25" aria-hidden="true">
                         <div class="absolute -right-24 -top-20 h-80 w-80 rounded-full border border-white/50"></div>
@@ -90,7 +86,6 @@ import { Motion, MotionConfig } from 'motion-v';
                         Data Anda dilindungi dan hanya digunakan untuk layanan publik.
                     </p>
                 </section>
-            </Motion>
-        </main>
-    </MotionConfig>
+        </div>
+    </main>
 </template>

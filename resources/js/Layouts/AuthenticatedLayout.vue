@@ -58,7 +58,7 @@ const showingNavigationDropdown = ref(false);
                             </span>
                             <!-- User Role Badge -->
                             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-500/20">
-                                {{ $page.props.auth.user.role || 'Petugas' }}
+                                Petugas
                             </span>
 
                             <!-- Settings Dropdown -->
@@ -151,7 +151,7 @@ const showingNavigationDropdown = ref(false);
                     <!-- Responsive Settings Options -->
                     <div class="border-t border-slate-200 pb-3 pt-4 px-4">
                         <div class="font-bold text-sm text-slate-800">{{ $page.props.auth.user.name }}</div>
-                        <div class="text-xs text-slate-500">{{ $page.props.auth.user.email }} ({{ $page.props.auth.user.role }})</div>
+                        <div class="text-xs text-slate-500">{{ $page.props.auth.user.email }} (Petugas)</div>
 
                         <div class="mt-3 space-y-1">
                             <ResponsiveNavLink :href="route('profile.edit')">

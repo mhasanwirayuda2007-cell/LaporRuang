@@ -50,6 +50,16 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        if (! $user || ! $user->isPetugas()) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => 'Login hanya tersedia untuk akun Petugas.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

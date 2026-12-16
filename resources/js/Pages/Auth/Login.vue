@@ -42,10 +42,10 @@ const fillDemoAccount = (email) => {
         <div class="mb-7">
             <div class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-50 to-cyan-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
                 <Sparkles class="h-3.5 w-3.5 text-cyan-600" />
-                Portal Petugas &amp; Admin
+                Portal Petugas
             </div>
-            <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-700 bg-clip-text text-transparent sm:text-[2rem]">Selamat datang kembali</h1>
-            <p class="mt-2 text-sm leading-6 text-slate-500">Masuk untuk mengelola verifikasi dan tindak lanjut laporan warga.</p>
+            <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-700 bg-clip-text text-transparent sm:text-[2rem]">Login Petugas</h1>
+            <p class="mt-2 text-sm leading-6 text-slate-500">Masuk dengan akun petugas untuk mengelola verifikasi dan tindak lanjut laporan warga.</p>
         </div>
 
         <div v-if="status" role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
@@ -66,7 +66,7 @@ const fillDemoAccount = (email) => {
                         required
                         autofocus
                         autocomplete="username"
-                        placeholder="nama@laporruang.id"
+                        placeholder="petugas@laporruang.id"
                     />
                 </div>
 
@@ -112,7 +112,7 @@ const fillDemoAccount = (email) => {
                     class="group w-full justify-center gap-2 rounded-xl bg-blue-700 py-3 text-sm shadow-lg shadow-blue-700/20 hover:bg-blue-800 hover:shadow-xl hover:shadow-blue-700/25 focus:bg-blue-800 active:bg-blue-900"
                     :disabled="form.processing"
                 >
-                    {{ form.processing ? 'Sedang masuk...' : 'Masuk ke dasbor' }}
+                    {{ form.processing ? 'Sedang masuk...' : 'Masuk ke dasbor petugas' }}
                     <ArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </PrimaryButton>
             </div>
@@ -128,19 +128,11 @@ const fillDemoAccount = (email) => {
                     Untuk presentasi
                 </div>
             </div>
-            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <button
-                    type="button"
-                    @click="fillDemoAccount('admin@laporruang.id')"
-                    class="group rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 to-white px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:from-indigo-100/70 hover:shadow-md hover:shadow-indigo-900/5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                >
-                    <div class="text-xs font-bold text-indigo-900">Super Admin</div>
-                    <div class="mt-0.5 truncate text-[10px] text-indigo-600/80">admin@laporruang.id</div>
-                </button>
+            <div class="grid grid-cols-1 gap-2.5">
                 <button
                     type="button"
                     @click="fillDemoAccount('petugas@laporruang.id')"
-                    class="group rounded-xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/70 to-white px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:from-cyan-100/70 hover:shadow-md hover:shadow-cyan-900/5 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+                    class="group w-full rounded-xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/70 to-white px-4 py-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:from-cyan-100/70 hover:shadow-md hover:shadow-cyan-900/5 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
                 >
                     <div class="text-xs font-bold text-cyan-900">Petugas Desa Suak</div>
                     <div class="mt-0.5 truncate text-[10px] text-cyan-700/80">petugas@laporruang.id</div>

@@ -54,16 +54,16 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
-        return $this->role === self::ROLE_SUPER_ADMIN;
+        return false;
     }
 
     public function isAdminWilayah(): bool
     {
-        return $this->role === self::ROLE_ADMIN_WILAYAH || $this->isSuperAdmin();
+        return false;
     }
 
     public function isPetugas(): bool
     {
-        return in_array($this->role, [self::ROLE_PETUGAS, self::ROLE_ADMIN_WILAYAH, self::ROLE_SUPER_ADMIN]);
+        return $this->role === self::ROLE_PETUGAS;
     }
 }

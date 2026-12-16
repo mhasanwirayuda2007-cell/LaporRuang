@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureOfficerRole
 {
     /**
-     * Pastikan hanya petugas / admin wilayah / super admin yang dapat mengakses portal petugas.
+     * Pastikan hanya petugas yang dapat mengakses portal petugas.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -17,11 +17,11 @@ class EnsureOfficerRole
 
         if (! $user || ! $user->isPetugas()) {
             if ($request->expectsJson()) {
-                abort(403, 'Akses khusus petugas atau admin.');
+                abort(403, 'Akses khusus petugas.');
             }
 
             return redirect()->route('home')
-                ->with('error', 'Akses portal petugas hanya tersedia untuk akun petugas atau admin.');
+                ->with('error', 'Akses dasbor petugas hanya tersedia untuk akun petugas.');
         }
 
         return $next($request);

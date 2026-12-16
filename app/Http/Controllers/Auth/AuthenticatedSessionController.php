@@ -33,12 +33,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        $user = $request->user();
-        $defaultRedirect = ($user && $user->isPetugas())
-            ? route('dashboard', absolute: false)
-            : route('home', absolute: false);
-
-        return redirect()->intended($defaultRedirect);
+        return redirect()->intended(route('dashboard', absolute: false));
     }
 
     /**
